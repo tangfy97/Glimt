@@ -4,6 +4,8 @@ All notable changes to Glimt are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-03
+
 ### Changed
 - Small text is easier to read: the sort bar's keys and folders, file names under thumbnails, and the recent folders on the welcome page now meet a 4.5:1 contrast ratio in light and dark.
 - When the keyboard is in the folder columns, the open folder also gets the system focus ring, so you can tell where the keyboard is without relying on colour.
@@ -66,7 +68,8 @@ The first public version.
 ### Fit in
 - English and Simplified Chinese; light and dark appearance; Reduce Motion support.
 
-[Unreleased]: https://github.com/tangfy97/Glimt/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/tangfy97/Glimt/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/tangfy97/Glimt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/tangfy97/Glimt/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/tangfy97/Glimt/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/tangfy97/Glimt/compare/v0.1.2...v0.1.3
