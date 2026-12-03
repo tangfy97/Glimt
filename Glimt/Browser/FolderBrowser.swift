@@ -323,6 +323,7 @@ final class FolderColumn: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         table.intercellSpacing = .zero
         table.backgroundColor = .clear
         table.gridStyleMask = []
+        // The row draws a focus ring itself (FolderRowView), around the open folder only.
         table.focusRingType = .none
         table.allowsEmptySelection = true
         table.allowsTypeSelect = true
@@ -470,11 +471,21 @@ final class FolderRowView: NSTableRowView {
     }
 
     override func drawSelection(in dirtyRect: NSRect) {
-        let color: NSColor = !isCurrent ? .tertiaryLabelColor : browser?.hasFocus == true ? .controlAccentColor : .secondaryLabelColor
+        let hasFocus = isCurrent && browser?.hasFocus == true
+        let color: NSColor = !isCurrent ? .tertiaryLabelColor : hasFocus ? .controlAccentColor : .secondaryLabelColor
         color.setFill()
         let tick = NSRect(x: ColumnMetrics.tickX, y: bounds.midY - ColumnMetrics.tickHeight / 2,
                           width: ColumnMetrics.tickWidth, height: ColumnMetrics.tickHeight)
         NSBezierPath(roundedRect: tick, xRadius: ColumnMetrics.tickWidth / 2, yRadius: ColumnMetrics.tickWidth / 2).fill()
+        // While the keyboard is here, the system focus ring also goes round the open folder, so
+        // where the keyboard is never rests on the tick's colour alone. Inset so the ring, which
+        // draws outside its path, stays inside the row.
+        if hasFocus, window?.isKeyWindow == true {
+            NSGraphicsContext.saveGraphicsState()
+            NSFocusRingPlacement.only.set()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 3.5), xRadius: 5, yRadius: 5).fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
     }
 }
 

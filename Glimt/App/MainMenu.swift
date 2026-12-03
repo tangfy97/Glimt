@@ -140,7 +140,7 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Enlarge Small Images"), action: #selector(Main.toggleUpscale(_:)), keyEquivalent: "e")
         menu.addItem(item(String(localized: "Open Large Images at Actual Size"), #selector(Main.toggleActualSize(_:)), "e", [.command, .shift]))
-        menu.addItem(item(String(localized: "Keep Zoom When Paging"), #selector(Main.toggleKeepZoom(_:)), "k", [.command, .option]))
+        menu.addItem(item(String(localized: "Keep Zoom Between Images"), #selector(Main.toggleKeepZoom(_:)), "k", [.command, .option]))
         menu.addItem(withTitle: String(localized: "File Info on Image"), action: #selector(Main.toggleInfoOverlay(_:)), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: String(localized: "Sort By"), action: nil, keyEquivalent: "").submenu = sortByMenu()

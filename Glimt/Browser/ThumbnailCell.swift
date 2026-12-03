@@ -40,7 +40,12 @@ final class ThumbnailTileView: NSView {
     private var tagColors: [NSColor] = []
 
     var isSelected = false {
-        didSet { if isSelected != oldValue { needsDisplay = true; needsLayout = true } }
+        didSet {
+            guard isSelected != oldValue else { return }
+            needsDisplay = true
+            needsLayout = true
+            setAccessibilitySelected(isSelected)
+        }
     }
     /// The keyboard is in the grid: selection in the accent colour rather than grey.
     var isEmphasized = true {
@@ -83,6 +88,10 @@ final class ThumbnailTileView: NSView {
         nameLabel.lineBreakMode = .byTruncatingMiddle
         nameLabel.cell?.truncatesLastVisibleLine = true
         addSubview(nameLabel)
+        // One picture for VoiceOver, named by its file, rather than a group around a label.
+        nameLabel.setAccessibilityElement(false)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
         badge.isHidden = true
         badgeBackground.isHidden = true
     }
@@ -102,6 +111,7 @@ final class ThumbnailTileView: NSView {
 
     func configure(name: String, tags: [NSColor], duration: Double?) {
         nameLabel.stringValue = name
+        setAccessibilityLabel(name)
         setTags(tags)
         if let duration {
             let seconds = Int(duration.rounded())
@@ -199,7 +209,7 @@ final class ThumbnailTileView: NSView {
         imageLayer.borderWidth = 1
         imageLayer.borderColor = NSColor.labelColor.withAlphaComponent(0.1).cgColor
         nameBackground.backgroundColor = (isEmphasized ? accent : .unemphasizedSelectedContentBackgroundColor).cgColor
-        nameLabel.textColor = !isSelected ? .secondaryLabelColor : isEmphasized ? .white : .labelColor
+        nameLabel.textColor = !isSelected ? Palette.secondaryText : isEmphasized ? .white : .labelColor
         for (dot, color) in zip(tagDots, tagColors) {
             dot.backgroundColor = color.cgColor
             dot.borderColor = Palette.gridBackground.cgColor

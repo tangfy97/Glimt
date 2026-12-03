@@ -83,7 +83,7 @@ final class SortBarView: NSVisualEffectView {
             if entries.isEmpty {
                 let hint = NSTextField(labelWithString: String(localized: "Number keys move files into sort folders."))
                 hint.font = .systemFont(ofSize: 12)
-                hint.textColor = .secondaryLabelColor
+                hint.textColor = Palette.secondaryText
                 stack.addArrangedSubview(hint)
                 stack.setCustomSpacing(8, after: hint)
             }
@@ -91,7 +91,7 @@ final class SortBarView: NSVisualEffectView {
             add.isBordered = false
             add.tag = free
             add.attributedTitle = NSAttributedString(string: String(localized: "Add sort folder…"), attributes: [
-                .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.controlAccentColor,
+                .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.linkColor,
             ])
             stack.addArrangedSubview(add)
         }
@@ -146,6 +146,26 @@ final class SortSlotView: NSView {
         toolTip = String(localized: "Key \(slot + 1) moves files to \(FolderAccess.abbreviated(folder.path)). Hold ⇧ to copy.")
         registerForDraggedTypes([.fileURL])
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+
+        // One button for VoiceOver rather than two loose labels: pressing it moves the current
+        // file, and the right-click menu is offered as its actions.
+        key.setAccessibilityElement(false)
+        name.setAccessibilityElement(false)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        setAccessibilityLabel(folder.lastPathComponent)
+        setAccessibilityHelp(toolTip)
+        setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: String(localized: "Copy Here")) { [weak self] in self?.copyHere(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Show in Finder")) { [weak self] in self?.reveal(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Choose Another Folder…")) { [weak self] in self?.choose(); return true },
+            NSAccessibilityCustomAction(name: String(localized: "Remove from Sort Bar")) { [weak self] in self?.clear(); return true },
+        ])
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        moveHere()
+        return true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -161,8 +181,8 @@ final class SortSlotView: NSView {
 
     override func updateLayer() {
         let active = isFlashing || isDropTarget
-        key.textColor = active ? .controlAccentColor : .tertiaryLabelColor
-        name.textColor = active ? .controlAccentColor : (isHovered ? .labelColor : .secondaryLabelColor)
+        key.textColor = active ? .controlAccentColor : .labelColor
+        name.textColor = active ? .controlAccentColor : (isHovered ? .labelColor : Palette.secondaryText)
         underline.backgroundColor = NSColor.controlAccentColor.cgColor
         underline.isHidden = !(isDropTarget || isHovered)
         underline.opacity = isDropTarget ? 1 : 0.5

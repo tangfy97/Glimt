@@ -135,11 +135,22 @@
       }
     },
     "Add Folder…": {
+      "extractionState": "stale",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "添加文件夹…"
+          }
+        }
+      }
+    },
+    "Add Sort Folder…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加分拣文件夹…"
           }
         }
       }
@@ -484,6 +495,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除菜单"
+          }
+        }
+      }
+    },
+    "Clear Search and Filter": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除搜索和筛选"
           }
         }
       }
@@ -1214,7 +1235,18 @@
         }
       }
     },
+    "Keep Zoom Between Images": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换图片时保持缩放"
+          }
+        }
+      }
+    },
     "Keep Zoom When Paging": {
+      "extractionState": "stale",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -1666,6 +1698,7 @@
       }
     },
     "Open large images at 100%": {
+      "extractionState": "stale",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -1676,7 +1709,6 @@
       }
     },
     "Open large images at actual size": {
-      "extractionState": "stale",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -2127,6 +2159,16 @@
         }
       }
     },
+    "Show file names": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示文件名"
+          }
+        }
+      }
+    },
     "Show file names under thumbnails": {
       "extractionState": "stale",
       "localizations": {
@@ -2149,6 +2191,7 @@
       }
     },
     "Show names": {
+      "extractionState": "stale",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
@@ -2441,7 +2484,6 @@
       }
     },
     "Thumbnail Size": {
-      "extractionState": "stale",
       "localizations": {
         "zh-Hans": {
           "stringUnit": {

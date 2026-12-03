@@ -17,8 +17,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     let rootView = RootView()
     let sortBar = SortBarView()
     let emptyState = PlaceholderView()
+    /// Confirmations over the grid; the viewer has its own.
+    let gridHUD = HUDView()
+    /// The picture VoiceOver last described, so paging speaks each one once.
+    private var describedPicture: URL?
     private(set) var mode = Mode.browser
     var isTransitioning = false
+    private var transitionFinisher: (@MainActor () -> Void)?
     /// Folders visited in this window, for Back and Forward (as in Finder; ⌘↑ is "up").
     var history: [URL] = []
     var historyIndex = -1
@@ -69,10 +74,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         slider.controlSize = .small
         slider.isContinuous = true
         slider.toolTip = String(localized: "Thumbnail size (or pinch the grid)")
+        slider.setAccessibilityLabel(String(localized: "Thumbnail Size"))
         slider.widthAnchor.constraint(equalToConstant: 96).isActive = true
         sizeSlider = slider
         sortBar.accessory = slider
         rootView.emptyState = emptyState
+        gridHUD.translatesAutoresizingMaskIntoConstraints = false
+        rootView.addSubview(gridHUD)
+        NSLayoutConstraint.activate([
+            gridHUD.centerXAnchor.constraint(equalTo: browser.scrollView.centerXAnchor),
+            gridHUD.bottomAnchor.constraint(equalTo: browser.scrollView.bottomAnchor, constant: -28),
+        ])
         rootView.showsSortBar = Preferences.showSortBar
         rootView.folderColumns = folderColumns.view
         rootView.divider = FolderBrowserDivider()
@@ -89,6 +101,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         viewer.view.isHidden = true
         emptyState.show(.welcome)
         emptyState.onOpen = { [weak self] url in self?.open(url) }
+        emptyState.onClearFilter = { [weak self] in
+            guard let self else { return }
+            self.searchItem?.searchField.stringValue = ""
+            self.model.searchText = ""
+            self.model.kindFilter = .all
+            self.model.tagFilter = nil
+            self.browser.focus()
+        }
         emptyState.onAllowAccess = { [weak self] folder in
             guard let self else { return }
             Task { _ = await FolderAccess.request(folder, attachedTo: self.window) }
@@ -218,7 +238,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     // MARK: - Mode switching
 
     func openViewer(at index: Int, animated: Bool) {
-        guard model.media.indices.contains(index), !isTransitioning else { return }
+        finishTransition()
+        guard model.media.indices.contains(index) else { return }
         let item = model.media[index]
         let thumbnail = browser.thumbnail(for: item.url)
         let start = animated ? browser.imageFrame(forMedia: index, in: rootView) : nil
@@ -239,7 +260,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     func closeViewer(animated: Bool) {
-        guard mode == .viewer, !isTransitioning else { return }
+        finishTransition()
+        guard mode == .viewer else { return }
         let index = viewer.index
         let fitted = viewer.view.fittedImage
         mode = .browser
@@ -266,42 +288,58 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     /// The picture flies between its grid tile and its fitted place in the viewer while the
     /// viewer's backdrop fades. The flying layer starts from the bitmap already on screen,
-    /// so the first frame is immediate.
+    /// so the first frame is immediate. Closing is quicker than opening, and a key pressed
+    /// mid-flight finishes the flight at once (`finishTransition`) instead of being dropped:
+    /// in a culling session this runs hundreds of times.
     private func runTransition(contents: Any, from start: NSRect, to end: NSRect, appearing: Bool, completion: @escaping @MainActor () -> Void) {
         guard let rootLayer = rootView.layer else { return completion() }
+        isTransitioning = true
+        var flyer: CALayer?
+        var finished = false
+        let finish: @MainActor () -> Void = { [weak self] in
+            guard let self, !finished else { return }
+            finished = true
+            self.transitionFinisher = nil
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            flyer?.removeAllAnimations()
+            flyer?.removeFromSuperlayer()
+            self.viewer.view.layer?.removeAllAnimations()
+            self.viewer.view.setContentHidden(false)
+            self.viewer.view.alphaValue = 1
+            CATransaction.commit()
+            completion()
+            self.isTransitioning = false
+        }
+        transitionFinisher = finish
+
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             // Reduce Motion: a short cross-fade instead of the flight.
-            isTransitioning = true
             viewer.view.alphaValue = appearing ? 0 : 1
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.18
+                context.duration = appearing ? 0.18 : 0.12
                 viewer.view.animator().alphaValue = appearing ? 1 : 0
-            } completionHandler: { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.viewer.view.alphaValue = 1
-                    completion()
-                    self.isTransitioning = false
-                }
+            } completionHandler: {
+                MainActor.assumeIsolated { finish() }
             }
             return
         }
-        isTransitioning = true
-        let flyer = CALayer()
-        flyer.contents = contents
-        flyer.contentsGravity = .resize
-        flyer.minificationFilter = .trilinear
-        flyer.zPosition = 1000
-        flyer.actions = ["contents": NSNull()]
+        let layer = CALayer()
+        layer.contents = contents
+        layer.contentsGravity = .resize
+        layer.minificationFilter = .trilinear
+        layer.zPosition = 1000
+        layer.actions = ["contents": NSNull()]
+        flyer = layer
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        flyer.frame = start
-        rootLayer.addSublayer(flyer)
+        layer.frame = start
+        rootLayer.addSublayer(layer)
         viewer.view.setContentHidden(true)
         viewer.view.alphaValue = appearing ? 0 : 1
         CATransaction.commit()
 
-        let duration = 0.32
+        let duration = appearing ? 0.3 : 0.2
         let timing = CAMediaTimingFunction(controlPoints: 0.2, 0.85, 0.25, 1)
         NSAnimationContext.runAnimationGroup { context in
             context.duration = duration
@@ -311,24 +349,33 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         CATransaction.begin()
         CATransaction.setAnimationDuration(duration)
         CATransaction.setAnimationTimingFunction(timing)
-        CATransaction.setCompletionBlock { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.viewer.view.setContentHidden(false)
-                self.viewer.view.alphaValue = 1
-                completion()
-                flyer.removeFromSuperlayer()
-                self.isTransitioning = false
-            }
+        CATransaction.setCompletionBlock {
+            MainActor.assumeIsolated { finish() }
         }
-        flyer.frame = end
+        layer.frame = end
         CATransaction.commit()
+    }
+
+    /// Ends a running grid/viewer transition in its final state.
+    func finishTransition() {
+        transitionFinisher?()
+    }
+
+    /// A short confirmation where the user is looking, also read out by VoiceOver.
+    func confirm(_ text: String) {
+        if mode == .viewer { viewer.view.flashMessage(text) } else { gridHUD.flash(text, announce: true) }
+    }
+
+    func confirmSort(to folder: URL, copy: Bool) {
+        let name = folder.lastPathComponent
+        confirm(copy ? String(localized: "Copied to \(name)") : String(localized: "Moved to \(name)"))
     }
 
     func updateChrome() {
         guard let window else { return }
         switch mode {
         case .browser:
+            describedPicture = nil
             window.title = model.folder?.lastPathComponent ?? "Glimt"
             if model.isLoading {
                 window.subtitle = String(localized: "Loading…")
@@ -353,6 +400,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
                 subtitle += "  ·  \(Int(shown.sourceSize.width)) × \(Int(shown.sourceSize.height))"
             }
             window.subtitle = subtitle
+            let description = "\(item.name), \(viewer.index + 1) / \(viewer.items.count)"
+            viewer.view.setPictureDescription(description)
+            if describedPicture != item.url {
+                describedPicture = item.url
+                if NSWorkspace.shared.isVoiceOverEnabled {
+                    NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
+                        .announcement: description, .priority: NSAccessibilityPriorityLevel.high.rawValue,
+                    ])
+                }
+            }
         }
         sizeSlider?.doubleValue = Double(browser.tileSide)
         sizeSlider?.isHidden = mode != .browser

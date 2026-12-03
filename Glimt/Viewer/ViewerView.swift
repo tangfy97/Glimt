@@ -263,7 +263,14 @@ final class ViewerView: NSView {
     }
 
     func flashMessage(_ text: String) {
-        hud.flash(text)
+        hud.flash(text, announce: true)
+    }
+
+    /// What VoiceOver calls the picture: its name and place, as in the window title.
+    func setPictureDescription(_ text: String) {
+        canvas.setAccessibilityElement(true)
+        canvas.setAccessibilityRole(.image)
+        canvas.setAccessibilityLabel(text)
     }
 
     /// The `i` overlay; nil hides it.

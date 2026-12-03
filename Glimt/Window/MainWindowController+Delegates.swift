@@ -89,6 +89,7 @@ extension MainWindowController: SortBarDelegate {
         guard let folder = SortTargets.shared.folder(at: slot) else { return }
         if copy { operations.copy(urls, into: folder) } else { operations.move(urls, into: folder) }
         bar.flash(slot)
+        confirmSort(to: folder, copy: copy)
     }
 
     func sortBar(_ bar: SortBarView, choose slot: Int) {

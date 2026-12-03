@@ -10,6 +10,16 @@ enum Palette {
     static let navigationBackground = adaptive(light: (0.955, 0.955, 0.955), dark: (0.155, 0.155, 0.155))
     static let viewerBackground = adaptive(light: (0.925, 0.925, 0.925), dark: (0.075, 0.075, 0.075))
     static let fullScreenBackground = NSColor.black
+    /// Quieter text that still reads at 4.5:1. In light mode `secondaryLabelColor` is 3.95:1 on
+    /// white, too faint for 11–13 pt names, keys and paths; this grey is 5.7:1 on white and 4.8:1
+    /// on the palest bar material. Dark mode keeps the system colour (5.9:1), and Increase
+    /// Contrast gets full label colour.
+    static let secondaryText = NSColor(name: nil) { appearance in
+        let match = appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua])
+        if match == .aqua { return NSColor(srgbRed: 0.4, green: 0.4, blue: 0.4, alpha: 1) }
+        if match == .darkAqua { return .secondaryLabelColor }
+        return .labelColor
+    }
 
     private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> NSColor {
         NSColor(name: nil) { appearance in
@@ -51,8 +61,15 @@ final class HUDView: NSVisualEffectView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func flash(_ text: String) {
+    /// Shows `text` briefly. Confirmations also go to VoiceOver (`announce`); zoom levels,
+    /// which change on every pinch event, don't.
+    func flash(_ text: String, announce: Bool = false) {
         if label.stringValue != text { label.stringValue = text }
+        if announce, let window {
+            NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
+                .announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue,
+            ])
+        }
         generation += 1
         let current = generation
         if alphaValue < 1 {
@@ -177,6 +194,8 @@ final class PlaceholderView: NSView {
     var onOpen: ((URL) -> Void)?
     /// Clicking Allow Access, with the folder to allow.
     var onAllowAccess: ((URL) -> Void)?
+    /// Clicking Clear Search and Filter.
+    var onClearFilter: (() -> Void)?
 
     private let stack = NSStackView()
     private let title = NSTextField(labelWithString: "")
@@ -184,6 +203,7 @@ final class PlaceholderView: NSView {
     private let recents = NSStackView()
     private let spinner = NSProgressIndicator()
     private let allowButton = NSButton(title: String(localized: "Allow Access…"), target: nil, action: nil)
+    private let clearButton = NSButton(title: String(localized: "Clear Search and Filter"), target: nil, action: nil)
     private var recentURLs: [URL] = []
     private var accessFolder: URL?
     private var isWelcome = false
@@ -193,7 +213,7 @@ final class PlaceholderView: NSView {
         title.font = Self.serif(size: 26)
         title.textColor = .labelColor
         detail.font = .systemFont(ofSize: 13)
-        detail.textColor = .secondaryLabelColor
+        detail.textColor = Palette.secondaryText
         detail.preferredMaxLayoutWidth = 360
         spinner.style = .spinning
         spinner.controlSize = .small
@@ -211,9 +231,14 @@ final class PlaceholderView: NSView {
         stack.addArrangedSubview(heading)
         stack.addArrangedSubview(detail)
         stack.addArrangedSubview(allowButton)
+        stack.addArrangedSubview(clearButton)
         stack.addArrangedSubview(recents)
         stack.setCustomSpacing(22, after: detail)
         stack.setCustomSpacing(22, after: allowButton)
+        clearButton.bezelStyle = .push
+        clearButton.target = self
+        clearButton.action = #selector(clearFilter)
+        clearButton.isHidden = true
         allowButton.bezelStyle = .push
         allowButton.target = self
         allowButton.action = #selector(allowAccess)
@@ -237,6 +262,7 @@ final class PlaceholderView: NSView {
         guard let hit = super.hitTest(point) else { return nil }
         if isWelcome, hit.isDescendant(of: recents) { return hit }
         if !allowButton.isHidden, hit.isDescendant(of: allowButton) { return hit }
+        if !clearButton.isHidden, hit.isDescendant(of: clearButton) { return hit }
         return nil
     }
 
@@ -252,6 +278,7 @@ final class PlaceholderView: NSView {
         spinner.stopAnimation(nil)
         for view in recents.arrangedSubviews { view.removeFromSuperview() }
         allowButton.isHidden = true
+        clearButton.isHidden = true
         switch content {
         case .welcome:
             isWelcome = true
@@ -268,6 +295,7 @@ final class PlaceholderView: NSView {
         case .noMatches:
             title.stringValue = String(localized: "Nothing matches")
             detail.stringValue = String(localized: "No file here fits the current search and filter.")
+            clearButton.isHidden = false
         case .unreadable(let file):
             title.stringValue = file
             detail.stringValue = String(localized: "This file can’t be opened. It may be damaged, or in a format macOS can’t read.")
@@ -281,6 +309,10 @@ final class PlaceholderView: NSView {
     private func showAllow(_ folder: URL) {
         accessFolder = folder
         allowButton.isHidden = false
+    }
+
+    @objc private func clearFilter() {
+        onClearFilter?()
     }
 
     @objc private func allowAccess() {
@@ -298,7 +330,7 @@ final class PlaceholderView: NSView {
         guard !recentURLs.isEmpty else { return }
         let header = NSTextField(labelWithString: String(localized: "Recent"))
         header.font = .systemFont(ofSize: 11, weight: .semibold)
-        header.textColor = .tertiaryLabelColor
+        header.textColor = Palette.secondaryText
         recents.addArrangedSubview(header)
         recents.setCustomSpacing(6, after: header)
         for (index, url) in recentURLs.prefix(6).enumerated() {
@@ -307,10 +339,10 @@ final class PlaceholderView: NSView {
             button.tag = index
             let parent = FolderAccess.abbreviated(url.deletingLastPathComponent().path)
             let text = NSMutableAttributedString(string: url.lastPathComponent, attributes: [
-                .font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.controlAccentColor,
+                .font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.linkColor,
             ])
             text.append(NSAttributedString(string: "   " + parent, attributes: [
-                .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.tertiaryLabelColor,
+                .font: NSFont.systemFont(ofSize: 12), .foregroundColor: Palette.secondaryText,
             ]))
             button.attributedTitle = text
             // A truncating cell's intrinsic width is just its ellipsis; ask for the full title.

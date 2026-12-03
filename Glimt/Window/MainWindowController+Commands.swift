@@ -26,10 +26,7 @@ extension MainWindowController {
         }
         if copy { operations.copy(urls, into: folder) } else { operations.move(urls, into: folder) }
         sortBar.flash(slot)
-        if mode == .viewer {
-            let name = folder.lastPathComponent
-            viewer.view.flashMessage(copy ? String(localized: "Copied to \(name)") : String(localized: "Moved to \(name)"))
-        }
+        confirmSort(to: folder, copy: copy)
     }
 
     /// Move To / Copy To ▸ Other Folder…: any folder, chosen each time.
@@ -60,7 +57,7 @@ extension MainWindowController {
         let urls = targetURLs(includingFolders: true)
         guard !urls.isEmpty else { return NSSound.beep() }
         operations.trash(urls)
-        if mode == .viewer { viewer.view.flashMessage(String(localized: "Moved to the Trash")) }
+        confirm(String(localized: "Moved to the Trash"))
     }
 
     @objc func renameItem(_ sender: Any?) {
@@ -105,7 +102,7 @@ extension MainWindowController {
               let screen = window?.screen ?? NSScreen.main else { return NSSound.beep() }
         do {
             try NSWorkspace.shared.setDesktopImageURL(url, for: screen, options: [:])
-            if mode == .viewer { viewer.view.flashMessage(String(localized: "Set as desktop picture")) }
+            confirm(String(localized: "Set as desktop picture"))
         } catch {
             showAlert(error.localizedDescription)
         }

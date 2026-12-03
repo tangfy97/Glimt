@@ -86,14 +86,14 @@ private struct GeneralPane: View {
             }
             .fixedSize()
 
-            Toggle("Show names", isOn: $showFileNames)
+            Toggle("Show file names", isOn: $showFileNames)
                 .labeledContent("Grid:")
                 .padding(.top, 8)
 
             LabeledContent("Viewer:") {
                 VStack(alignment: .leading, spacing: 6) {
                     Toggle("Enlarge small images", isOn: $upscaleSmallImages)
-                    Toggle("Open large images at 100%", isOn: $actualSize)
+                    Toggle("Open large images at actual size", isOn: $actualSize)
                     Toggle("Keep zoom between images", isOn: $keepZoom)
                 }
             }
@@ -217,7 +217,7 @@ private struct FolderList: View {
                 }
             }
             if let free = targets.folders.firstIndex(where: { $0 == nil }) {
-                Button("Add Folder…") { choose(free) }
+                Button("Add Sort Folder…") { choose(free) }
             }
         }
     }

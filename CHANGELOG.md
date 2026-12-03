@@ -4,6 +4,17 @@ All notable changes to Glimt are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Small text is easier to read: the sort bar's keys and folders, file names under thumbnails, and the recent folders on the welcome page now meet a 4.5:1 contrast ratio in light and dark.
+- When the keyboard is in the folder columns, the open folder also gets the system focus ring, so you can tell where the keyboard is without relying on colour.
+- Opening and closing the viewer is quicker, and a key pressed during the transition is no longer ignored.
+- Confirmations such as "Moved to Keepers" also appear over the grid, not only in the viewer.
+- "Nothing matches" now has a button that clears the search and filter.
+- Settings and menus use the same names for the same options.
+
+### Fixed
+- VoiceOver can now use the sort bar (each folder is a button, with Copy Here and the other menu items as actions), names the picture in the viewer and each thumbnail, reads confirmations aloud, and names the thumbnail size slider.
+
 ## [0.1.5] - 2026-10-31
 
 ### Added
