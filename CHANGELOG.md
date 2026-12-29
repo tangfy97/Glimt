@@ -4,6 +4,8 @@ All notable changes to Glimt are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-29
+
 ### Added
 - The viewer works with a mouse: double-click to look closely at that spot and again to see the whole picture, drag to move around a zoomed picture, and right-click for the same menu as in the grid. While you are zoomed in, the scroll bars show which part of the picture you are looking at.
 - Drop files or a folder anywhere in the window to open them, not only on a picture in the viewer.
@@ -95,7 +97,8 @@ The first public version.
 ### Fit in
 - English and Simplified Chinese; light and dark appearance; Reduce Motion support.
 
-[Unreleased]: https://github.com/tangfy97/Glimt/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/tangfy97/Glimt/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/tangfy97/Glimt/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/tangfy97/Glimt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/tangfy97/Glimt/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/tangfy97/Glimt/compare/v0.1.3...v0.1.4
