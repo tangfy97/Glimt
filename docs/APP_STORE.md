@@ -75,7 +75,7 @@ SORT
 FITS IN
 • Native Mac app: toolbar, full screen, tabs, light and dark
 • English and Simplified Chinese
-• About 2 MB, with no internet connection at all: no accounts, no tracking
+• About 3 MB, with no internet connection at all: no accounts, no tracking
 
 Glimt is free and open source under the Apache License 2.0. It is made by TangSpark, a small software studio in Norway.
 
@@ -124,7 +124,7 @@ Glimt 是一款快速、安静的看图与分拣工具，适合一口气过完�
 融入 Mac
 • 原生 Mac 应用：工具栏、全屏、标签页、浅色和深色模式
 • 英文和简体中文
-• 约 2 MB，完全不联网：无账号，无追踪
+• 约 3 MB，完全不联网：无账号，无追踪
 
 Glimt 免费开源，采用 Apache License 2.0 许可，由挪威的小型软件工作室 TangSpark 制作。
 

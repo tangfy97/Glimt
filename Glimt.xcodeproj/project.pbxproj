@@ -41,6 +41,7 @@
 		A930EC06ED4EA9875F6F74E4 /* FolderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3757FAB1489DC8F5C30692A /* FolderTests.swift */; };
 		B9F94798785A5C5A2F18C2CF /* MainMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3368FA203BA298E5C1C8497C /* MainMenu.swift */; };
 		BC1CFC73AC786BF5918A3801 /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9F025A1F34AB531BCF72599 /* Diagnostics.swift */; };
+		CBAD8F147FA197F08214F6D2 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A4E85E02B5DA631D8C1E892E /* AppIcon.icon */; };
 		CE633DC2F1EEA2E8E55A79F6 /* ByteLimitedCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74762A62D770975055BAA12E /* ByteLimitedCacheTests.swift */; };
 		D714763DDE8C8FCF9DD94E6B /* MainWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9140ED6C60DBFAF6C502F68A /* MainWindowController.swift */; };
 		D7A35BDDBCD67B572B239C1F /* Item.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497962156AC26FEF1C65A232 /* Item.swift */; };
@@ -98,6 +99,7 @@
 		9CB177D2624AD097703A5A87 /* Benchmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Benchmark.swift; sourceTree = "<group>"; };
 		9FDF1BA8D150F1D5AC0AA370 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		A3757FAB1489DC8F5C30692A /* FolderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderTests.swift; sourceTree = "<group>"; };
+		A4E85E02B5DA631D8C1E892E /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		AD38B3DFB673635047A7528B /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
 		B2EAFC4D3DC52829A197FF35 /* FolderModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderModel.swift; sourceTree = "<group>"; };
 		BEC8EDC40152FD84AFFB5D14 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
@@ -230,6 +232,7 @@
 		E06442035FC1850A3DD9ADF5 /* Glimt */ = {
 			isa = PBXGroup;
 			children = (
+				A4E85E02B5DA631D8C1E892E /* AppIcon.icon */,
 				073038F241A81A80A6E70B2E /* Assets.xcassets */,
 				F91BA90461DCDC1F340F9BDC /* Glimt-AppStore.entitlements */,
 				CFD4E168FA890B6FF0A3955A /* Info.plist */,
@@ -326,6 +329,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CBAD8F147FA197F08214F6D2 /* AppIcon.icon in Resources */,
 				F883B18CDEEAD85A6BF6BFC7 /* Assets.xcassets in Resources */,
 				50455850AF31F318846F5A78 /* Localizable.xcstrings in Resources */,
 				1B67DD2A3F2216359D37CCEA /* PrivacyInfo.xcprivacy in Resources */,
@@ -421,6 +425,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -464,6 +469,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -619,6 +625,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = "Glimt/Glimt-AppStore.entitlements";
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;

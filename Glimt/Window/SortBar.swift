@@ -96,7 +96,7 @@ final class SortBarView: NSVisualEffectView {
             add.isBordered = false
             add.tag = free
             add.attributedTitle = NSAttributedString(string: String(localized: "Add sort folder…"), attributes: [
-                .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.linkColor,
+                .font: NSFont.systemFont(ofSize: 12), .foregroundColor: Palette.accent,
             ])
             stack.addArrangedSubview(add)
         }
@@ -186,9 +186,9 @@ final class SortSlotView: NSView {
 
     override func updateLayer() {
         let active = isFlashing || isDropTarget
-        key.textColor = active ? .controlAccentColor : .labelColor
-        name.textColor = active ? .controlAccentColor : (isHovered ? .labelColor : Palette.secondaryText)
-        underline.backgroundColor = NSColor.controlAccentColor.cgColor
+        key.textColor = active ? Palette.accent : .labelColor
+        name.textColor = active ? Palette.accent : (isHovered ? .labelColor : Palette.secondaryText)
+        underline.backgroundColor = Palette.accent.cgColor
         underline.isHidden = !(isDropTarget || isHovered)
         underline.opacity = isDropTarget ? 1 : 0.5
         underline.frame = NSRect(x: 0, y: 5, width: bounds.width, height: isDropTarget ? 2 : 1)

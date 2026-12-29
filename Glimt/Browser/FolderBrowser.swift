@@ -527,7 +527,7 @@ final class FolderRowView: NSTableRowView {
 
     override func drawSelection(in dirtyRect: NSRect) {
         let hasFocus = isCurrent && browser?.hasFocus == true
-        let color: NSColor = !isCurrent ? .tertiaryLabelColor : hasFocus ? .controlAccentColor : .secondaryLabelColor
+        let color: NSColor = !isCurrent ? .tertiaryLabelColor : hasFocus ? Palette.accent : .secondaryLabelColor
         color.setFill()
         let tick = NSRect(x: ColumnMetrics.tickX, y: bounds.midY - ColumnMetrics.tickHeight / 2,
                           width: ColumnMetrics.tickWidth, height: ColumnMetrics.tickHeight)

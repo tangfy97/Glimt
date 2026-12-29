@@ -7,6 +7,7 @@ All notable changes to Glimt are listed here. The format follows [Keep a Changel
 ## [0.1.7] - 2026-12-29
 
 ### Added
+- A new icon: a glint of light across four photographs. It follows the light, dark, clear and tinted icon styles of macOS 26 and later.
 - The viewer works with a mouse: double-click to look closely at that spot and again to see the whole picture, drag to move around a zoomed picture, and right-click for the same menu as in the grid. While you are zoomed in, the scroll bars show which part of the picture you are looking at.
 - Drop files or a folder anywhere in the window to open them, not only on a picture in the viewer.
 - Undo and redo say what they did ("Undid Move"). In the grid the restored pictures are selected; in the viewer the restored picture comes back into view.
@@ -15,6 +16,7 @@ All notable changes to Glimt are listed here. The format follows [Keep a Changel
 - A picture that can't be read has a warning sign in the grid instead of an empty frame.
 
 ### Changed
+- Glimt has its own accent colour, the yellow of the icon, for selected pictures, switches and links, chosen to stay readable in light and dark. If you have picked an accent colour in System Settings, Glimt uses yours.
 - When pictures leave the grid or come back, the others slide into their new places instead of jumping. With Reduce Motion on, they move at once.
 - The filter button in the toolbar is filled in while a filter is on.
 - The toolbar groups sorting and filtering apart from sharing, the slideshow and info.

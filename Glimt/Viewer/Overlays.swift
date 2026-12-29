@@ -22,6 +22,22 @@ enum Palette {
         return .labelColor
     }
 
+    // MARK: Accent
+    //
+    // One colour besides the greys: the icon's yellow light, for what is chosen. Yellow is far too
+    // pale for text or thin lines on white, so in light mode those are a deep ochre (at least
+    // 5.4:1) and yellow stays a fill under near-black text (10.8:1). Someone who has picked an
+    // accent colour in System Settings gets that instead.
+
+    private static var usesOwnAccent: Bool { UserDefaults.standard.object(forKey: "AppleAccentColor") == nil }
+    private static let yellow = NSColor(srgbRed: 1, green: 0.784, blue: 0, alpha: 1)
+
+    /// Text, ticks and lines. (The same pair as AccentColor in the asset catalog.)
+    static var accent: NSColor { usesOwnAccent ? .controlAccentColor : .linkColor }
+    /// Behind `onAccentFill`, and the ring round a selected picture.
+    static var accentFill: NSColor { usesOwnAccent ? yellow : .controlAccentColor }
+    static var onAccentFill: NSColor { usesOwnAccent ? NSColor(white: 0.11, alpha: 1) : .white }
+
     private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> NSColor {
         NSColor(name: nil) { appearance in
             let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
@@ -490,7 +506,7 @@ final class PlaceholderView: NSView {
             button.tag = index
             let parent = FolderAccess.abbreviated(url.deletingLastPathComponent().path)
             let text = NSMutableAttributedString(string: url.lastPathComponent, attributes: [
-                .font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.linkColor,
+                .font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: Palette.accent,
             ])
             text.append(NSAttributedString(string: "   " + parent, attributes: [
                 .font: NSFont.systemFont(ofSize: 12), .foregroundColor: Palette.secondaryText,
@@ -534,10 +550,15 @@ final class DropHighlightView: NSView {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.borderWidth = 2
-        layer?.borderColor = NSColor.controlAccentColor.cgColor
         layer?.cornerRadius = 6
         layer?.cornerCurve = .continuous
         isHidden = true
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        layer?.borderColor = Palette.accent.cgColor
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }

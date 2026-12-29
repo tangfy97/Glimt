@@ -30,6 +30,7 @@ final class ThumbnailCell: NSCollectionViewItem {
 /// duration badge for videos. All layers, so scrolling never redraws.
 final class ThumbnailTileView: NSView {
     private let plate = CALayer()
+    private let plateEdge = CALayer()
     private let imageLayer = CALayer()
     private let badge = CATextLayer()
     private let badgeBackground = CALayer()
@@ -74,6 +75,8 @@ final class ThumbnailTileView: NSView {
         // Prints have square corners; the selection ring is concentric with them (radius 0
         // inside, ring radius = gap) rather than a rounded card behind the picture.
         plate.cornerRadius = 3
+        plateEdge.cornerRadius = 4
+        plateEdge.cornerCurve = .continuous
         plate.cornerCurve = .continuous
         imageLayer.contentsGravity = .resize
         imageLayer.minificationFilter = .trilinear
@@ -86,10 +89,11 @@ final class ThumbnailTileView: NSView {
         badge.alignmentMode = .center
         nameBackground.cornerRadius = 4
         nameBackground.cornerCurve = .continuous
-        for sublayer in [plate, imageLayer, badgeBackground, badge, nameBackground] {
+        for sublayer in [plate, plateEdge, imageLayer, badgeBackground, badge, nameBackground] {
             sublayer.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()]
         }
         layer?.addSublayer(plate)
+        layer?.addSublayer(plateEdge)
         layer?.addSublayer(imageLayer)
         layer?.addSublayer(badgeBackground)
         layer?.addSublayer(badge)
@@ -190,7 +194,8 @@ final class ThumbnailTileView: NSView {
         super.layout()
         let image = imageRect
         imageLayer.frame = image
-        plate.frame = image.insetBy(dx: -3, dy: -3)
+        plate.frame = image.insetBy(dx: -4, dy: -4)
+        plateEdge.frame = plate.frame.insetBy(dx: -1, dy: -1)
 
         if isUnreadable {
             unreadableMark.symbolConfiguration = .init(pointSize: min(max(image.width * 0.14, 14), 36), weight: .light)
@@ -228,16 +233,18 @@ final class ThumbnailTileView: NSView {
     }
 
     override func updateLayer() {
-        let accent = NSColor.controlAccentColor
         plate.backgroundColor = nil
-        plate.borderWidth = isSelected ? 2 : 0
-        plate.borderColor = (isEmphasized ? accent : .secondaryLabelColor).cgColor
+        plate.borderWidth = isSelected ? 3 : 0
+        plate.borderColor = (isEmphasized ? Palette.accentFill : .secondaryLabelColor).cgColor
+        // Yellow alone fades into a white window; this line gives the ring its edge.
+        plateEdge.borderWidth = isSelected && isEmphasized ? 1 : 0
+        plateEdge.borderColor = Palette.accent.cgColor
         // An inset hairline (borders draw inside the bounds) keeps white or pale pictures from
         // dissolving into the background, without competing with the picture's own colours.
         imageLayer.borderWidth = 1
         imageLayer.borderColor = NSColor.labelColor.withAlphaComponent(0.1).cgColor
-        nameBackground.backgroundColor = (isEmphasized ? accent : .unemphasizedSelectedContentBackgroundColor).cgColor
-        nameLabel.textColor = !isSelected ? Palette.secondaryText : isEmphasized ? .white : .labelColor
+        nameBackground.backgroundColor = (isEmphasized ? Palette.accentFill : .unemphasizedSelectedContentBackgroundColor).cgColor
+        nameLabel.textColor = !isSelected ? Palette.secondaryText : isEmphasized ? Palette.onAccentFill : .labelColor
         for (dot, color) in zip(tagDots, tagColors) {
             dot.backgroundColor = color.cgColor
             dot.borderColor = Palette.gridBackground.cgColor

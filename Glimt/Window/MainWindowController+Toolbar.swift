@@ -72,13 +72,13 @@ extension MainWindowController: NSToolbarDelegate, NSSearchFieldDelegate {
         }
     }
 
-    /// Filled in the accent colour while a filter hides something, so missing pictures explain
+    /// Filled in the accent while a filter hides something, so missing pictures explain
     /// themselves. (A search does that already: its text is in the field.)
     func updateFilterItem() {
         let isOn = model.kindFilter != .all || model.tagFilter != nil
         let image = NSImage(systemSymbolName: isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
                             accessibilityDescription: isOn ? String(localized: "filtered") : nil)
-        filterItem?.image = isOn ? image?.withSymbolConfiguration(.init(paletteColors: [.white, .controlAccentColor])) : image
+        filterItem?.image = isOn ? image?.withSymbolConfiguration(.init(paletteColors: [Palette.onAccentFill, Palette.accentFill])) : image
     }
 
     private func button(_ identifier: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ action: Selector) -> NSToolbarItem {
