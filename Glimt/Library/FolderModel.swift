@@ -204,8 +204,9 @@ final class FolderModel {
         return all.firstIndex { $0.url.path == path }
     }
 
-    /// Resolves symlinks in the parent only, so it also works for files that don't exist yet.
-    private static func path(_ url: URL) -> String {
+    /// The form in which listed files' paths compare equal. Resolves symlinks in the parent only,
+    /// so it also works for files that don't exist yet.
+    static func path(_ url: URL) -> String {
         url.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(url.lastPathComponent).path
     }
 

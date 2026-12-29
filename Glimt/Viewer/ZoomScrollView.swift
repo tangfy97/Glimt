@@ -8,8 +8,43 @@ final class ZoomScrollView: NSScrollView {
 
     private var swipeDistance: CGFloat = 0
     private var swipeConsumed = false
+    private var isDragging = false
 
     override var acceptsFirstResponder: Bool { true }
+
+    /// Scrollers show where a zoomed picture is without taking space from it, whatever the
+    /// system's "Show scroll bars" setting, which AppKit would otherwise apply.
+    override var scrollerStyle: NSScroller.Style {
+        get { .overlay }
+        set { super.scrollerStyle = .overlay }
+    }
+
+    // MARK: - Mouse
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {
+            viewer?.toggleCloseUp(at: event.locationInWindow)
+        } else if event.clickCount == 1, viewer?.beginDrag(at: event.locationInWindow) == true {
+            NSCursor.closedHand.push()
+            isDragging = true
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        if isDragging { viewer?.drag(to: event.locationInWindow) }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard isDragging else { return }
+        isDragging = false
+        NSCursor.pop()
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        viewer.flatMap { $0.delegate?.viewerContextMenu($0) }
+    }
+
+    // MARK: - Trackpad and wheel
 
     override func magnify(with event: NSEvent) {
         super.magnify(with: event)

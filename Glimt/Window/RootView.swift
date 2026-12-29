@@ -42,7 +42,18 @@ final class RootView: NSView {
     /// The divider was dragged or double-clicked: persist `showsFolderColumns` and the height.
     var onFolderColumnsChanged: (() -> Void)?
 
+    /// A folder, image or video was dropped anywhere but on the sort bar's folders.
+    var onDrop: ((URL) -> Void)?
+    private let dropHighlight = DropHighlightView()
+
     static let minimumColumnsHeight: CGFloat = 90
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private func install(_ view: NSView?, below other: NSView?) {
         guard let view else { return }
@@ -87,6 +98,7 @@ final class RootView: NSView {
         sortBar?.isHidden = !showsSortBar
         sortBar?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: barHeight)
         let content = contentRect
+        dropHighlight.frame = dropArea.insetBy(dx: 6, dy: 6)
         viewerView?.frame = content
 
         guard let folderColumns, let divider, !isViewerMode else {
@@ -113,6 +125,46 @@ final class RootView: NSView {
         let grid = NSRect(x: 0, y: content.minY, width: bounds.width, height: max(0, gridTop - content.minY))
         browserView?.frame = grid
         emptyState?.frame = grid
+    }
+
+    // MARK: - Drop
+
+    /// Everything between the toolbar and the sort bar.
+    private var dropArea: NSRect {
+        var area = contentRect
+        area.size.height = columnsTop - area.minY
+        return area
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let accepts = dropArea.contains(convert(sender.draggingLocation, from: nil)) && url(from: sender) != nil
+        showDropHighlight(accepts)
+        // Opening changes nothing about the file, so no "copy" badge where the source allows none.
+        return !accepts ? [] : sender.draggingSourceOperationMask.contains(.generic) ? .generic : .copy
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) { showDropHighlight(false) }
+    override func draggingEnded(_ sender: NSDraggingInfo) { showDropHighlight(false) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        showDropHighlight(false)
+        guard let url = url(from: sender) else { return false }
+        onDrop?(url)
+        return true
+    }
+
+    private func showDropHighlight(_ shows: Bool) {
+        if shows, dropHighlight.superview == nil { addSubview(dropHighlight) }
+        if !shows { dropHighlight.removeFromSuperview() }
+    }
+
+    /// The first file Glimt can show. Pictures dragged out of this window's own grid don't count.
+    private func url(from info: NSDraggingInfo) -> URL? {
+        if let source = info.draggingSource as? NSView, source.window === window { return nil }
+        let objects = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+        return (objects as? [URL])?.first(where: FolderScanner.canShow)
     }
 }
 

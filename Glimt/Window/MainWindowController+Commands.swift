@@ -26,7 +26,6 @@ extension MainWindowController {
         }
         if copy { operations.copy(urls, into: folder) } else { operations.move(urls, into: folder) }
         sortBar.flash(slot)
-        confirmSort(to: folder, copy: copy)
     }
 
     /// Move To / Copy To ▸ Other Folder…: any folder, chosen each time.
@@ -57,7 +56,6 @@ extension MainWindowController {
         let urls = targetURLs(includingFolders: true)
         guard !urls.isEmpty else { return NSSound.beep() }
         operations.trash(urls)
-        confirm(String(localized: "Moved to the Trash"))
     }
 
     @objc func renameItem(_ sender: Any?) {
@@ -203,17 +201,7 @@ extension MainWindowController {
     @objc func openEnclosingFolder(_ sender: Any?) {
         guard let folder = model.folder, folder.path != "/" else { return }
         let parent = folder.deletingLastPathComponent()
-        let previous = folder
-        open(parent, focus: folderColumns.hasFocus ? .unchanged : .grid)
-        // Select the folder we came from once the parent has loaded.
-        Task {
-            try? await Task.sleep(for: .milliseconds(50))
-            while model.isLoading { try? await Task.sleep(for: .milliseconds(20)) }
-            if let index = model.folders.firstIndex(where: { $0.url.standardizedFileURL == previous.standardizedFileURL }) {
-                browser.collectionView.selectionIndexPaths = [IndexPath(item: index, section: 0)]
-                browser.collectionView.scrollToItems(at: [IndexPath(item: index, section: 0)], scrollPosition: .centeredVertically)
-            }
-        }
+        open(parent, focus: folderColumns.hasFocus ? .unchanged : .grid, selecting: folder)
     }
 
     /// Go ▸ Home / Desktop / Pictures / volumes: `representedObject` is the folder.

@@ -118,7 +118,7 @@ private struct GeneralPane: View {
                 HStack(spacing: 12) {
                     Text(cacheSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "–")
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                     Button("Clear") {
                         ThumbnailStore.shared.clearDiskCache()
                         Task { cacheSize = await ThumbnailStore.diskUsage() }
@@ -156,7 +156,7 @@ private struct SortingPane: View {
                     .labelsHidden()
                     Text("Hold ⇧ to do the other.")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                 }
             }
 
@@ -186,20 +186,20 @@ private struct FolderList: View {
         VStack(alignment: .leading, spacing: 8) {
             if assigned.isEmpty {
                 Text("None yet.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
             }
             ForEach(assigned, id: \.slot) { entry in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(entry.slot + 1)")
                         .monospacedDigit()
                         .fontWeight(.semibold)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondaryText)
                         .frame(width: 12, alignment: .trailing)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(entry.folder.lastPathComponent)
                         Text(FolderAccess.abbreviated(entry.folder.path))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryText)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -212,7 +212,7 @@ private struct FolderList: View {
                         Image(systemName: "minus.circle")
                     }
                     .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.secondaryText)
                     .help("Remove")
                 }
             }
@@ -240,8 +240,9 @@ final class ShortcutsPanel {
     static let shared = ShortcutsPanel()
     private lazy var panel: NSPanel = {
         let sheet = ShortcutSheetView()
-        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: sheet.fittingSize),
-                            styleMask: [.titled, .closable, .hudWindow, .utilityWindow], backing: .buffered, defer: true)
+        sheet.fit(in: NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800))
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: sheet.frame.size),
+                            styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: true)
         panel.title = String(localized: "Keyboard Shortcuts")
         panel.contentView = sheet
         panel.isReleasedWhenClosed = false

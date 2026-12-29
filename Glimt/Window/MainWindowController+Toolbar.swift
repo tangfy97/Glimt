@@ -20,11 +20,12 @@ extension MainWindowController: NSSharingServicePickerToolbarItemDelegate {
 
 extension MainWindowController: NSToolbarDelegate, NSSearchFieldDelegate {
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.back, .flexibleSpace, .sortOrder, .filter, .share, .slideshow, .info, .search]
+        // The space splits what the grid lists from what is done with the pictures.
+        [.back, .flexibleSpace, .sortOrder, .filter, .space, .share, .slideshow, .info, .search]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbarDefaultItemIdentifiers(toolbar) + [.space]
+        toolbarDefaultItemIdentifiers(toolbar)
     }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -43,11 +44,12 @@ extension MainWindowController: NSToolbarDelegate, NSSearchFieldDelegate {
             return item
         case .filter:
             let item = NSMenuToolbarItem(itemIdentifier: identifier)
-            item.image = NSImage(systemSymbolName: "line.3.horizontal.decrease.circle", accessibilityDescription: nil)
             item.label = String(localized: "Filter")
             item.toolTip = String(localized: "Show only images, videos or a tag")
             item.menu = MainMenu.filterMenu()
             item.showsIndicator = false
+            filterItem = item
+            updateFilterItem()
             return item
         case .slideshow:
             return button(identifier, String(localized: "Slideshow"), "play", #selector(toggleSlideshow(_:)))
@@ -68,6 +70,15 @@ extension MainWindowController: NSToolbarDelegate, NSSearchFieldDelegate {
         default:
             return nil
         }
+    }
+
+    /// Filled in the accent colour while a filter hides something, so missing pictures explain
+    /// themselves. (A search does that already: its text is in the field.)
+    func updateFilterItem() {
+        let isOn = model.kindFilter != .all || model.tagFilter != nil
+        let image = NSImage(systemSymbolName: isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
+                            accessibilityDescription: isOn ? String(localized: "filtered") : nil)
+        filterItem?.image = isOn ? image?.withSymbolConfiguration(.init(paletteColors: [.white, .controlAccentColor])) : image
     }
 
     private func button(_ identifier: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ action: Selector) -> NSToolbarItem {

@@ -14,7 +14,7 @@ protocol ViewerViewDelegate: AnyObject {
     func viewerWantsDetail(_ viewer: ViewerView)
     /// A pinch, smart zoom or zoom command has come to rest.
     func viewerDidSettleZoom(_ viewer: ViewerView)
-    func viewer(_ viewer: ViewerView, open url: URL)
+    func viewerContextMenu(_ viewer: ViewerView) -> NSMenu?
     func viewerPressedSpace(_ viewer: ViewerView, shift: Bool)
     /// Return false to let Escape fall through (e.g. to leave full screen).
     func viewerPressedEscape(_ viewer: ViewerView) -> Bool
@@ -24,7 +24,7 @@ protocol ViewerViewDelegate: AnyObject {
     func viewer(_ viewer: ViewerView, adjustSlideshowFaster faster: Bool)
 }
 
-/// Zoomable image (or video), overlays, keyboard and drop handling. It knows nothing about
+/// Zoomable image (or video), overlays, keyboard and mouse handling. It knows nothing about
 /// folders or decoding; the viewer controller feeds it bitmaps.
 final class ViewerView: NSView {
     weak var delegate: ViewerViewDelegate?
@@ -35,9 +35,10 @@ final class ViewerView: NSView {
     private let hud = HUDView()
     private let info = InfoOverlayView()
     private let shortcuts = ShortcutSheetView()
-    private let dropHighlight = DropHighlightView()
     /// Hold Z for a 100% look at the pointer, release to come back; a quick tap stays zoomed.
     private var loupeStarted: CFTimeInterval?
+    /// The point of the picture under the pointer when a drag began.
+    private var dragAnchor = NSPoint.zero
 
     private var sourceSize: CGSize = .zero
     private var contentsLongestSide = 0
@@ -45,10 +46,21 @@ final class ViewerView: NSView {
     private var playerView: AVPlayerView?
 
     var usesFullScreenBackground = false {
-        didSet { needsDisplay = true }
+        didSet {
+            needsDisplay = true
+            scrollView.scrollerKnobStyle = usesFullScreenBackground ? .light : .default
+        }
     }
 
-    private(set) var isFitMode = true
+    /// Whether the whole picture shows. Zoomed in, there is something to drag and scrollers show where.
+    private(set) var isFitMode = true {
+        didSet {
+            guard isFitMode != oldValue else { return }
+            scrollView.hasHorizontalScroller = !isFitMode
+            scrollView.hasVerticalScroller = !isFitMode
+            scrollView.documentCursor = isFitMode ? nil : .openHand
+        }
+    }
     private(set) var isLiveMagnifying = false
 
     var hasImage: Bool { sourceSize != .zero }
@@ -72,6 +84,7 @@ final class ViewerView: NSView {
         scrollView.drawsBackground = false
         scrollView.hasHorizontalScroller = false
         scrollView.hasVerticalScroller = false
+        scrollView.autohidesScrollers = true
         scrollView.allowsMagnification = true
         scrollView.automaticallyAdjustsContentInsets = false
         scrollView.usesPredominantAxisScrolling = false
@@ -84,12 +97,9 @@ final class ViewerView: NSView {
         info.translatesAutoresizingMaskIntoConstraints = false
         info.isHidden = true
         addSubview(info)
-        shortcuts.translatesAutoresizingMaskIntoConstraints = false
         shortcuts.isHidden = true
+        shortcuts.isFloating = true
         addSubview(shortcuts)
-        dropHighlight.frame = bounds.insetBy(dx: 6, dy: 6)
-        dropHighlight.autoresizingMask = [.width, .height]
-        addSubview(dropHighlight)
 
         NSLayoutConstraint.activate([
             placeholder.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -101,14 +111,11 @@ final class ViewerView: NSView {
             info.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             info.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16),
             info.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -16),
-            shortcuts.centerXAnchor.constraint(equalTo: centerXAnchor),
-            shortcuts.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
 
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(liveMagnifyWillStart(_:)), name: NSScrollView.willStartLiveMagnifyNotification, object: scrollView)
         center.addObserver(self, selector: #selector(liveMagnifyDidEnd(_:)), name: NSScrollView.didEndLiveMagnifyNotification, object: scrollView)
-        registerForDraggedTypes([.fileURL])
         placeholder.isHidden = true
     }
 
@@ -143,6 +150,7 @@ final class ViewerView: NSView {
         if scrollView.frame != area { scrollView.frame = area }
         playerView?.frame = area
         updateMagnificationLimits(refit: isFitMode)
+        if !shortcuts.isHidden { shortcuts.fit(in: area) }
     }
 
     // MARK: - Content
@@ -285,6 +293,16 @@ final class ViewerView: NSView {
 
     func toggleShortcuts() {
         shortcuts.isHidden.toggle()
+        needsLayout = true
+    }
+
+    var isShowingShortcuts: Bool { !shortcuts.isHidden }
+
+    /// The part of the picture in view, in its own pixels (self-test hook).
+    var visibleImageRect: NSRect { clipView.bounds }
+
+    func hideShortcuts() {
+        shortcuts.isHidden = true
     }
 
     private var zoomState: (relative: CGFloat, center: CGPoint) {
@@ -345,6 +363,38 @@ final class ViewerView: NSView {
         }
     }
 
+    // MARK: - Mouse
+
+    /// Double-click: close up around the pointer, or back to the whole picture.
+    func toggleCloseUp(at windowPoint: NSPoint) {
+        guard hasImage else { return }
+        guard isFitMode else { return zoomToFit() }
+        delegate?.viewerWantsDetail(self)
+        setMagnification(closeUpMagnification, around: clipView.convert(windowPoint, from: nil), animated: true)
+    }
+
+    /// 100%, or twice the size for a picture that already shows all its pixels.
+    private var closeUpMagnification: CGFloat {
+        fitMagnification >= 1 ? fitMagnification * 2 : 1
+    }
+
+    /// Takes hold of a zoomed picture. Returns false when there is nothing to move.
+    func beginDrag(at windowPoint: NSPoint) -> Bool {
+        guard hasImage, !isFitMode, zoomAnimation == nil else { return false }
+        dragAnchor = clipView.convert(windowPoint, from: nil)
+        return true
+    }
+
+    /// Keeps the point that was taken hold of under the pointer.
+    func drag(to windowPoint: NSPoint) {
+        let point = clipView.convert(windowPoint, from: nil)
+        var bounds = clipView.bounds
+        bounds.origin.x += dragAnchor.x - point.x
+        bounds.origin.y += dragAnchor.y - point.y
+        clipView.setBoundsOrigin(clipView.constrainBoundsRect(bounds).origin)
+        scrollView.reflectScrolledClipView(clipView)
+    }
+
     func liveMagnificationChanged() {
         updateFilter()
         hud.flash(percentText(scrollView.magnification))
@@ -375,6 +425,7 @@ final class ViewerView: NSView {
         zoomAnimation = nil
         let fit = fitMagnification
         isFitMode = abs(scrollView.magnification - fit) <= fit * 0.001
+        if !isFitMode { scrollView.flashScrollers() }
         updateFilter()
         delegate?.viewerDidSettleZoom(self)
     }
@@ -438,6 +489,7 @@ final class ViewerView: NSView {
               event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
               let scalar = event.charactersIgnoringModifiers?.unicodeScalars.first else { return false }
         let shift = event.modifierFlags.contains(.shift)
+        if !shortcuts.isHidden, shortcuts.handleKey(Int(scalar.value)) { return true }
         switch Int(scalar.value) {
         case NSRightArrowFunctionKey:
             navigate(.next)
@@ -457,6 +509,8 @@ final class ViewerView: NSView {
             navigate(.last)
         case 0x20:
             delegate?.viewerPressedSpace(self, shift: shift)
+        case 0x1B where !shortcuts.isHidden:
+            hideShortcuts()
         case 0x1B:
             if delegate?.viewerPressedEscape(self) != true {
                 guard window?.styleMask.contains(.fullScreen) == true else { return false }
@@ -492,8 +546,7 @@ final class ViewerView: NSView {
             let mouse = window.mouseLocationOutsideOfEventStream
             if scrollView.frame.contains(convert(mouse, from: nil)) { point = clipView.convert(mouse, from: nil) }
         }
-        let target = fitMagnification >= 1 ? fitMagnification * 2 : 1
-        setMagnification(target, around: point, animated: true)
+        setMagnification(closeUpMagnification, around: point, animated: true)
     }
 
     override func keyUp(with event: NSEvent) {
@@ -514,33 +567,5 @@ final class ViewerView: NSView {
             clipView.animator().setBoundsOrigin(origin)
         }
         scrollView.reflectScrolledClipView(clipView)
-    }
-
-    // MARK: - Drop
-
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard fileURL(from: sender) != nil else { return [] }
-        dropHighlight.isHidden = false
-        return .copy
-    }
-
-    override func draggingExited(_ sender: NSDraggingInfo?) {
-        dropHighlight.isHidden = true
-    }
-
-    override func draggingEnded(_ sender: NSDraggingInfo) {
-        dropHighlight.isHidden = true
-    }
-
-    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        dropHighlight.isHidden = true
-        guard let url = fileURL(from: sender) else { return false }
-        delegate?.viewer(self, open: url)
-        return true
-    }
-
-    private func fileURL(from info: NSDraggingInfo) -> URL? {
-        let objects = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-        return objects?.first as? URL
     }
 }

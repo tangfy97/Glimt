@@ -16,16 +16,27 @@ extension MainWindowController: BrowserControllerDelegate {
         updateChrome()
     }
 
+    func browserHasNothingToOpen(_ browser: BrowserController) {
+        emptyState.performMainAction()
+    }
+
     func browserWantsToLeave(_ browser: BrowserController) -> Bool {
+        if emptyState.focus() { return true }
         guard rootView.showsFolderColumns else { return false }
         folderColumns.focus()
         return true
     }
 
     func browserContextMenu(_ browser: BrowserController) -> NSMenu? {
-        guard !browser.selectedItems.isEmpty else { return nil }
+        let items = browser.selectedItems
+        return items.isEmpty ? nil : contextMenu(for: items)
+    }
+
+    /// The same menu on a picture in the grid and in the viewer; validation names the first item
+    /// "Open in Viewer" or "Back to Grid".
+    private func contextMenu(for items: [Item]) -> NSMenu {
         let menu = NSMenu()
-        let hasMedia = browser.selectedItems.contains { $0.isMedia }
+        let hasMedia = items.contains { $0.isMedia }
         if hasMedia {
             menu.addItem(withTitle: String(localized: "Open in Viewer"), action: #selector(showViewerOrGrid(_:)), keyEquivalent: "")
             menu.addItem(withTitle: String(localized: "Open with Default App"), action: #selector(openWithDefaultApp(_:)), keyEquivalent: "")
@@ -68,8 +79,8 @@ extension MainWindowController: ViewerControllerDelegate {
         closeViewer(animated: true)
     }
 
-    func viewerController(_ viewer: ViewerController, open url: URL) {
-        open(url)
+    func viewerControllerContextMenu(_ viewer: ViewerController) -> NSMenu? {
+        viewer.currentItem.map { contextMenu(for: [$0]) }
     }
 
     func viewerController(_ viewer: ViewerController, slideshowDidChange running: Bool) {
@@ -89,7 +100,6 @@ extension MainWindowController: SortBarDelegate {
         guard let folder = SortTargets.shared.folder(at: slot) else { return }
         if copy { operations.copy(urls, into: folder) } else { operations.move(urls, into: folder) }
         bar.flash(slot)
-        confirmSort(to: folder, copy: copy)
     }
 
     func sortBar(_ bar: SortBarView, choose slot: Int) {

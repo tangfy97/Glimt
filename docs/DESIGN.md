@@ -18,7 +18,7 @@ Glimt should feel like a well-made Mac tool from a small studio: fast, quiet, an
 - **No boxes for the sake of boxes.** No cards around settings, no filled slots in the sort bar, no rounded plates behind thumbnails. Photos keep square corners; a selection is a thin accent ring around them. In the folder columns, selected folders get a small bookmark tick, grey along the path and accent for the open folder.
 - **Words over decoration.** Labels are short and specific. Empty states say what to do in one sentence, left-aligned, without stock illustrations. The welcome page lists recent folders instead.
 - **The Mac Settings layout.** Toolbar tabs, right-aligned labels ending in a colon, checkboxes rather than switches, and only real content: the sort folders list shows assigned keys, not nine rows of "not set".
-- **Motion with a purpose.** The only animations are zooming and the transition between grid and viewer, and both turn into a short cross-fade when Reduce Motion is on.
+- **Motion with a purpose.** The only animations are zooming, the transition between grid and viewer, and pictures closing the gap after a sort. With Reduce Motion on, the first two turn into a short cross-fade and the last is instant.
 
 Design snapshots (`GLIMT_SNAPSHOT`) make it possible to check these by eye on every change. Alternatives that were tried and set aside are kept in [docs/design](design/), for example the six highlight styles for the folder columns and the four icon concepts.
 

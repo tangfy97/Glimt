@@ -68,6 +68,11 @@ final class SortBarView: NSVisualEffectView {
         }
     }
 
+    /// Says what the number keys do while no sort folder is set.
+    var showsHint = false {
+        didSet { if showsHint != oldValue { reload() } }
+    }
+
     @objc func reload() {
         for view in stack.arrangedSubviews { view.removeFromSuperview() }
         entries = []
@@ -80,7 +85,7 @@ final class SortBarView: NSVisualEffectView {
             stack.addArrangedSubview(entry)
         }
         if let free = folders.firstIndex(where: { $0 == nil }) {
-            if entries.isEmpty {
+            if entries.isEmpty, showsHint {
                 let hint = NSTextField(labelWithString: String(localized: "Number keys move files into sort folders."))
                 hint.font = .systemFont(ofSize: 12)
                 hint.textColor = Palette.secondaryText

@@ -10,7 +10,26 @@ final class FileOperations {
     struct Move: Sendable {
         let from: URL
         let to: URL
+        /// Went along with a file the user chose (see `withCompanions`), so it isn't counted.
+        var isCompanion = false
+
+        var inverse: Move { Move(from: to, to: from, isCompanion: isCompanion) }
     }
+
+    /// What an operation turned out to do, once the files really are where it says. Counts are of
+    /// the files the user chose.
+    enum Outcome: Equatable {
+        case moved(Int, to: URL)
+        case copied(Int, to: URL)
+        case trashed(Int)
+        /// Every file was in that folder to begin with.
+        case alreadyIn(URL)
+        /// The action's name, and where its files are now.
+        case undone(String, files: [URL])
+        case redone(String, files: [URL])
+    }
+
+    private enum Cause { case user, undo, redo }
 
     let undoManager = UndoManager()
     weak var model: FolderModel?
@@ -18,6 +37,22 @@ final class FileOperations {
     var onError: ((String) -> Void)?
     /// Called when a file's pixels changed (rotation) so caches can drop it.
     var onContentsChanged: ((URL) -> Void)?
+    /// Called when an operation has done its work. What failed goes to `onError` instead.
+    var onFinished: ((Outcome) -> Void)?
+
+    /// Who asked for the operation being issued right now.
+    private var cause: Cause {
+        undoManager.isUndoing ? .undo : undoManager.isRedoing ? .redo : .user
+    }
+
+    private func finish(_ cause: Cause, _ actionName: String, files: [URL], outcome: ((Int) -> Outcome)? = nil) {
+        guard !files.isEmpty else { return }
+        switch cause {
+        case .user: if let outcome { onFinished?(outcome(files.count)) }
+        case .undo: onFinished?(.undone(actionName, files: files))
+        case .redo: onFinished?(.redone(actionName, files: files))
+        }
+    }
 
     // MARK: - Companions
 
@@ -48,41 +83,50 @@ final class FileOperations {
     // MARK: - Move, copy, trash
 
     func move(_ urls: [URL], into folder: URL) {
-        let moves = Self.destinations(for: withCompanions(urls), in: folder)
-        guard !moves.isEmpty else { return }
-        relocate(moves, actionName: String(localized: "Move"))
+        guard !urls.isEmpty else { return }
+        let moves = destinations(for: urls, in: folder)
+        guard !moves.isEmpty else {
+            onFinished?(.alreadyIn(folder))
+            return
+        }
+        relocate(moves, actionName: String(localized: "Move")) { .moved($0, to: folder) }
     }
 
     func copy(_ urls: [URL], into folder: URL) {
-        let copies = Self.destinations(for: withCompanions(urls), in: folder)
-        guard !copies.isEmpty else { return }
-        undoManager.registerUndo(withTarget: self) { operations in
-            MainActor.assumeIsolated { operations.trash(copies.map(\.to), includingCompanions: false) }
+        guard !urls.isEmpty else { return }
+        let copies = destinations(for: urls, in: folder)
+        guard !copies.isEmpty else {
+            onFinished?(.alreadyIn(folder))
+            return
         }
-        undoManager.setActionName(String(localized: "Copy"))
+        let actionName = String(localized: "Copy")
+        undoManager.registerUndo(withTarget: self) { operations in
+            MainActor.assumeIsolated { operations.trash(copies.map(\.to), includingCompanions: false, actionName: actionName) }
+        }
+        undoManager.setActionName(actionName)
         Self.inBackground {
-            copies.compactMap { copy -> String? in
-                do { try FileManager.default.copyItem(at: copy.from, to: copy.to); return nil }
-                catch { return error.localizedDescription }
-            }
-        } then: { [weak self] failures in
+            Self.perform(copies) { try FileManager.default.copyItem(at: $0.from, to: $0.to) }
+        } then: { [weak self] done, failures in
+            self?.finish(.user, actionName, files: done.chosen) { .copied($0, to: folder) }
             self?.report(failures)
             self?.model?.scheduleRefresh()
         }
     }
 
-    func trash(_ urls: [URL], includingCompanions: Bool = true) {
+    func trash(_ urls: [URL], includingCompanions: Bool = true, actionName: String = String(localized: "Move to Trash")) {
+        let chosen = Set(urls)
         let urls = includingCompanions ? withCompanions(urls) : urls
         guard !urls.isEmpty else { return }
+        let cause = cause
         model?.remove(Set(urls))
         // Where each file lands in the Trash is only known afterwards; undo reads it then.
         let record = MoveRecord()
         undoManager.registerUndo(withTarget: self) { operations in
             MainActor.assumeIsolated {
-                operations.relocate(record.moves.map { Move(from: $0.to, to: $0.from) }, actionName: String(localized: "Move to Trash"))
+                operations.relocate(record.moves.map(\.inverse), actionName: actionName)
             }
         }
-        undoManager.setActionName(String(localized: "Move to Trash"))
+        undoManager.setActionName(actionName)
         Self.inBackground {
             var moves: [Move] = []
             var failures: [String] = []
@@ -90,23 +134,27 @@ final class FileOperations {
                 var trashed: NSURL?
                 do {
                     try FileManager.default.trashItem(at: url, resultingItemURL: &trashed)
-                    if let trashed = trashed as URL? { moves.append(Move(from: url, to: trashed)) }
+                    if let trashed = trashed as URL? {
+                        moves.append(Move(from: url, to: trashed, isCompanion: !chosen.contains(url)))
+                    }
                 } catch {
                     failures.append(error.localizedDescription)
                 }
             }
             return (moves, failures)
-        } then: { [weak self] result in
-            record.moves = result.0
-            self?.report(result.1)
+        } then: { [weak self] done, failures in
+            record.moves = done
+            self?.finish(cause, actionName, files: done.chosen) { .trashed($0) }
+            self?.report(failures)
             self?.model?.scheduleRefresh()
         }
     }
 
     /// Moves files, keeping the model in step: listed files moved elsewhere disappear at once,
     /// files renamed in place keep their position, files arriving show up on the next rescan.
-    private func relocate(_ moves: [Move], actionName: String) {
+    private func relocate(_ moves: [Move], actionName: String, outcome: ((Int) -> Outcome)? = nil) {
         guard !moves.isEmpty else { return }
+        let cause = cause
         var leaving: Set<URL> = []
         for move in moves where model?.contains(move.from) == true {
             let samePlace = move.from.deletingLastPathComponent().standardizedFileURL.path
@@ -119,23 +167,19 @@ final class FileOperations {
         }
         model?.remove(leaving)
 
-        let inverse = moves.map { Move(from: $0.to, to: $0.from) }
+        let inverse = moves.map(\.inverse)
         undoManager.registerUndo(withTarget: self) { operations in
             MainActor.assumeIsolated { operations.relocate(inverse, actionName: actionName) }
         }
         undoManager.setActionName(actionName)
 
         Self.inBackground {
-            moves.compactMap { move -> String? in
-                do {
-                    try FileManager.default.createDirectory(at: move.to.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    try FileManager.default.moveItem(at: move.from, to: move.to)
-                    return nil
-                } catch {
-                    return error.localizedDescription
-                }
+            Self.perform(moves) { move in
+                try FileManager.default.createDirectory(at: move.to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try FileManager.default.moveItem(at: move.from, to: move.to)
             }
-        } then: { [weak self] failures in
+        } then: { [weak self] done, failures in
+            self?.finish(cause, actionName, files: done.chosen, outcome: outcome)
             self?.report(failures)
             self?.model?.scheduleRefresh()
         }
@@ -160,7 +204,7 @@ final class FileOperations {
         var moves = [Move(from: url, to: destination)]
         for companion in withCompanions([url]).dropFirst() {
             let target = companion.deletingLastPathComponent().appendingPathComponent(newBase).appendingPathExtension(companion.pathExtension)
-            if !FileManager.default.fileExists(atPath: target.path) { moves.append(Move(from: companion, to: target)) }
+            if !FileManager.default.fileExists(atPath: target.path) { moves.append(Move(from: companion, to: target, isCompanion: true)) }
         }
         relocate(moves, actionName: String(localized: "Rename"))
     }
@@ -168,19 +212,30 @@ final class FileOperations {
     // MARK: - Rotate and flip
 
     /// Lossless: only the EXIF orientation changes, the pixels are not re-encoded.
-    func transform(_ urls: [URL], _ transform: ImageRotator.Transform) {
+    /// `actionName`: undoing Rotate Right turns left, but is still called Rotate Right.
+    func transform(_ urls: [URL], _ transform: ImageRotator.Transform, actionName: String? = nil) {
         guard !urls.isEmpty else { return }
+        let cause = cause
+        let actionName = actionName ?? transform.actionName
         undoManager.registerUndo(withTarget: self) { operations in
-            MainActor.assumeIsolated { operations.transform(urls, transform.inverse) }
+            MainActor.assumeIsolated { operations.transform(urls, transform.inverse, actionName: actionName) }
         }
-        undoManager.setActionName(transform.actionName)
+        undoManager.setActionName(actionName)
         Self.inBackground {
-            urls.compactMap { url -> String? in
-                do { try ImageRotator.apply(transform, to: url); return nil }
-                catch { return String(localized: "“\(url.lastPathComponent)” can’t be turned without re-encoding it.") }
+            var done: [URL] = []
+            var failures: [String] = []
+            for url in urls {
+                do {
+                    try ImageRotator.apply(transform, to: url)
+                    done.append(url)
+                } catch {
+                    failures.append(String(localized: "“\(url.lastPathComponent)” can’t be turned without re-encoding it."))
+                }
             }
-        } then: { [weak self] failures in
+            return (done, failures)
+        } then: { [weak self] done, failures in
             for url in urls { self?.onContentsChanged?(url) }
+            self?.finish(cause, actionName, files: done)
             self?.report(failures)
             self?.model?.scheduleRefresh()
         }
@@ -222,6 +277,7 @@ final class FileOperations {
             MainActor.assumeIsolated { operations.applyTags(previous, actionName: actionName) }
         }
         undoManager.setActionName(actionName)
+        finish(cause, actionName, files: changes.map(\.0))
     }
 
     // MARK: - Helpers
@@ -231,10 +287,27 @@ final class FileOperations {
         onError?(failures.count == 1 ? first : String(localized: "\(failures.count) files couldn’t be changed. \(first)"))
     }
 
-    /// Destination URLs in `folder`, numbering names that already exist ("IMG 2.jpg").
-    private static func destinations(for urls: [URL], in folder: URL) -> [Move] {
+    /// Runs `work` on each move; returns the ones that went through and what went wrong with the rest.
+    nonisolated private static func perform(_ moves: [Move], _ work: (Move) throws -> Void) -> ([Move], [String]) {
+        var done: [Move] = []
+        var failures: [String] = []
+        for move in moves {
+            do {
+                try work(move)
+                done.append(move)
+            } catch {
+                failures.append(error.localizedDescription)
+            }
+        }
+        return (done, failures)
+    }
+
+    /// Where `urls` and their companions go in `folder`, numbering names that already exist
+    /// ("IMG 2.jpg"). Files that are in `folder` already are left out.
+    private func destinations(for urls: [URL], in folder: URL) -> [Move] {
+        let chosen = Set(urls)
         var taken: Set<String> = []
-        return urls.compactMap { url in
+        return withCompanions(urls).compactMap { url in
             guard url.deletingLastPathComponent().resolvingSymlinksInPath().path != folder.resolvingSymlinksInPath().path else { return nil }
             let base = url.deletingPathExtension().lastPathComponent
             let ext = url.pathExtension
@@ -245,7 +318,7 @@ final class FileOperations {
                 number += 1
             }
             taken.insert(candidate)
-            return Move(from: url, to: folder.appendingPathComponent(candidate))
+            return Move(from: url, to: folder.appendingPathComponent(candidate), isCompanion: !chosen.contains(url))
         }
     }
 
@@ -261,6 +334,11 @@ final class FileOperations {
             DispatchQueue.main.async { finish(result) }
         }
     }
+}
+
+private extension [FileOperations.Move] {
+    /// Where the files the user chose ended up.
+    var chosen: [URL] { filter { !$0.isCompanion }.map(\.to) }
 }
 
 @MainActor

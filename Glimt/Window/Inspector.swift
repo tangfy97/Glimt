@@ -102,12 +102,12 @@ struct InspectorView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(section.title)
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondaryText)
                         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 5) {
                             ForEach(section.rows) { row in
                                 GridRow {
                                     Text(row.label)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(.secondaryText)
                                         .gridColumnAlignment(.trailing)
                                     Text(row.value)
                                         .textSelection(.enabled)

@@ -24,9 +24,11 @@ final class ThumbnailStore {
     }
 
     private var memory = ByteLimitedCache<Key, Thumbnail>(budget: 160 << 20)
-    private var waiters: [Key: [(token: Token, deliver: (Thumbnail) -> Void)]] = [:]
+    private var waiters: [Key: [(token: Token, deliver: (Thumbnail?) -> Void)]] = [:]
     private var inFlight: [Key: (operation: Operation, flag: CancelFlag)] = [:]
-    private var failed: Set<Key> = []
+    /// Files that couldn't be read, with the date they had: one still being copied gets another
+    /// try once it has changed.
+    private var failed: [Key: Date] = [:]
     private let queue: OperationQueue = {
         let queue = OperationQueue()
         queue.name = "Glimt.thumbnails"
@@ -53,16 +55,19 @@ final class ThumbnailStore {
         return nil
     }
 
-    /// Delivers on the main actor. Returns a token for `cancel`, or nil if nothing is pending.
+    /// Delivers on the main actor, nil if the file can't be read. Returns a token for `cancel`, or nil if nothing is pending.
     @discardableResult
     func request(_ item: Item, pixels: Int, priority: Operation.QueuePriority = .normal,
-                 deliver: @escaping (Thumbnail) -> Void) -> Token? {
+                 deliver: @escaping (Thumbnail?) -> Void) -> Token? {
         let key = Key(url: item.url, pixels: pixels)
         if let thumbnail = memory.value(for: key) {
             deliver(thumbnail)
             return nil
         }
-        guard !failed.contains(key) else { return nil }
+        guard failed[key] != item.modified else {
+            deliver(nil)
+            return nil
+        }
         let token = Token()
         waiters[key, default: []].append((token, deliver))
         if let entry = inFlight[key] {
@@ -76,7 +81,7 @@ final class ThumbnailStore {
             guard !flag.isCancelled else { return }
             let thumbnail = Self.produce(key.url, isVideo: isVideo, modified: modified, pixels: pixels)
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.finish(key, thumbnail, flag) }
+                MainActor.assumeIsolated { self.finish(key, modified: modified, thumbnail, flag) }
             }
         }
         operation.queuePriority = priority
@@ -102,15 +107,16 @@ final class ThumbnailStore {
         for size in Self.sizes {
             let key = Key(url: url, pixels: size)
             memory.remove(key)
-            failed.remove(key)
+            failed[key] = nil
         }
     }
 
-    private func finish(_ key: Key, _ thumbnail: Thumbnail?, _ flag: CancelFlag) {
+    private func finish(_ key: Key, modified: Date, _ thumbnail: Thumbnail?, _ flag: CancelFlag) {
         if inFlight[key]?.flag === flag { inFlight[key] = nil }
         let list = waiters.removeValue(forKey: key) ?? []
         guard let thumbnail else {
-            failed.insert(key)
+            failed[key] = modified
+            for waiter in list { waiter.deliver(nil) }
             return
         }
         memory.insert(thumbnail, for: key, cost: thumbnail.image.byteCost)

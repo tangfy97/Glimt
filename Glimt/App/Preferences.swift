@@ -25,6 +25,7 @@ enum Preferences {
         static let recentPaths = "RecentPaths"
         static let showsFolderColumns = "ShowsFolderColumns"
         static let folderColumnsHeight = "FolderColumnsHeight"
+        static let folderColumnWidths = "FolderColumnWidths"
     }
 
     private static var defaults: UserDefaults { .standard }
@@ -104,6 +105,12 @@ enum Preferences {
     static var folderColumnsHeight: Double {
         get { defaults.double(forKey: Key.folderColumnsHeight) }
         set { defaults.set(newValue, forKey: Key.folderColumnsHeight) }
+    }
+
+    /// Column widths the user chose, by the path of the folder the column lists.
+    static var folderColumnWidths: [String: Double] {
+        get { defaults.dictionary(forKey: Key.folderColumnWidths) as? [String: Double] ?? [:] }
+        set { defaults.set(newValue, forKey: Key.folderColumnWidths) }
     }
 
     /// Folders and files opened lately, newest first, for Open Recent and the welcome screen.

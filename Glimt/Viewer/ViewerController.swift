@@ -6,7 +6,7 @@ protocol ViewerControllerDelegate: AnyObject {
     /// The current item changed (or its decode arrived): update title, inspector, selection.
     func viewerController(_ viewer: ViewerController, didShow item: Item?)
     func viewerControllerWantsClose(_ viewer: ViewerController)
-    func viewerController(_ viewer: ViewerController, open url: URL)
+    func viewerControllerContextMenu(_ viewer: ViewerController) -> NSMenu?
     func viewerController(_ viewer: ViewerController, slideshowDidChange running: Bool)
 }
 
@@ -25,6 +25,8 @@ final class ViewerController: NSObject {
     private(set) var index = 0
     private(set) var isActive = false
     private var currentURL: URL?
+    /// The path of a file to show once the folder lists it again (see `reveal`).
+    private var revealing: String?
     private var direction = 1
     private var lastTurn: CFTimeInterval = 0
     /// Key repeat or a fast hand: turns closer together than decodes take.
@@ -59,6 +61,7 @@ final class ViewerController: NSObject {
     func show(index newIndex: Int, seed thumbnail: Thumbnail? = nil) {
         guard items.indices.contains(newIndex) else { return }
         isActive = true
+        revealing = nil
         index = newIndex
         currentURL = items[newIndex].url
         if let thumbnail, let url = currentURL {
@@ -71,6 +74,7 @@ final class ViewerController: NSObject {
 
     func deactivate() {
         isActive = false
+        view.hideShortcuts()
         stopSlideshow()
         stopMedia()
         pipeline.setWanted([])
@@ -99,7 +103,9 @@ final class ViewerController: NSObject {
             delegate?.viewerControllerWantsClose(self)
             return
         }
-        if let url = currentURL, let found = items.firstIndex(where: { $0.url == url }) {
+        if turnToRevealed() {
+            // Undo brought a picture back.
+        } else if let url = currentURL, let found = items.firstIndex(where: { $0.url == url }) {
             index = found
         } else {
             // The current file left (sorted away, trashed): show whatever took its place.
@@ -107,6 +113,22 @@ final class ViewerController: NSObject {
             currentURL = items[index].url
         }
         showCurrent()
+    }
+
+    /// Goes to a picture, now or as soon as the folder lists it: undo puts files back on disk, and
+    /// the rescan that finds them comes a moment later. Turning a page first cancels it.
+    func reveal(_ url: URL) {
+        guard isActive else { return }
+        revealing = FolderModel.path(url)
+        if turnToRevealed() { showCurrent() }
+    }
+
+    private func turnToRevealed() -> Bool {
+        guard let revealing, let found = items.firstIndex(where: { $0.url.path == revealing }) else { return false }
+        self.revealing = nil
+        index = found
+        currentURL = items[found].url
+        return true
     }
 
     // MARK: - Navigation
@@ -135,6 +157,7 @@ final class ViewerController: NSObject {
     }
 
     private func go(to target: Int) {
+        revealing = nil
         direction = target >= index ? 1 : -1
         index = target
         currentURL = items[target].url
@@ -426,8 +449,8 @@ extension ViewerController: ViewerViewDelegate {
         scheduleDecodes()
     }
 
-    func viewer(_ viewer: ViewerView, open url: URL) {
-        delegate?.viewerController(self, open: url)
+    func viewerContextMenu(_ viewer: ViewerView) -> NSMenu? {
+        delegate?.viewerControllerContextMenu(self)
     }
 
     func viewerPressedSpace(_ viewer: ViewerView, shift: Bool) {

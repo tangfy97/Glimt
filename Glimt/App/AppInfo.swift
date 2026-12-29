@@ -22,7 +22,7 @@ enum AppInfo {
         paragraph.alignment = .center
         paragraph.paragraphSpacing = 4
         let body: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: paragraph,
+            .font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.secondaryText, .paragraphStyle: paragraph,
         ]
         func link(_ title: String, _ url: URL) -> NSAttributedString {
             var attributes = body

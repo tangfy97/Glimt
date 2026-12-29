@@ -85,6 +85,12 @@ enum FolderScanner {
         return items
     }
 
+    /// Whether `url` is a folder, or an image or video.
+    static func canShow(_ url: URL) -> Bool {
+        var classifier = Classifier()
+        return classifier.item(at: url, as: url, foldersAllowed: true) != nil
+    }
+
     private struct Classifier {
         private var verdicts: [String: Item.Kind?] = [:]
 

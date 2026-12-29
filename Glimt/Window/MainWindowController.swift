@@ -30,6 +30,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     var isNavigatingHistory = false
     var enteredFullScreenForSlideshow = false
     var searchItem: NSSearchToolbarItem?
+    var filterItem: NSMenuToolbarItem?
     var sizeSlider: NSSlider?
     private var preferencesObserver: NSObjectProtocol?
     /// Folders still loading, and where Return or Tab in the columns asked to go once they have.
@@ -90,6 +91,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         rootView.divider = FolderBrowserDivider()
         rootView.showsFolderColumns = Preferences.showsFolderColumns
         rootView.folderColumnsHeight = CGFloat(Preferences.folderColumnsHeight)
+        rootView.onDrop = { [weak self] url in self?.open(url) }
         rootView.onFolderColumnsChanged = { [weak self] in self?.folderColumnsChanged() }
         browser.showsFolderTiles = !Preferences.showsFolderColumns
         folderColumns.onOpen = { [weak self] url in
@@ -109,6 +111,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             self.model.tagFilter = nil
             self.browser.focus()
         }
+        // Shift-Tab before the first button, Tab after the last.
+        emptyState.onLeave = { [weak self] in
+            guard let self else { return }
+            if self.rootView.showsFolderColumns { self.folderColumns.focus() } else { self.browser.focus() }
+        }
         emptyState.onAllowAccess = { [weak self] folder in
             guard let self else { return }
             Task { _ = await FolderAccess.request(folder, attachedTo: self.window) }
@@ -121,6 +128,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         sortBar.delegate = self
         operations.model = model
         operations.onError = { [weak self] message in self?.showAlert(message) }
+        operations.onFinished = { [weak self] outcome in self?.operationFinished(outcome) }
         operations.onContentsChanged = { [weak self] url in
             self?.browser.reloadThumbnail(for: url)
             self?.viewer.invalidate(url)
@@ -142,6 +150,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
         NotificationCenter.default.addObserver(self, selector: #selector(folderAccessChanged), name: .folderAccessDidChange, object: nil)
         updateChrome()
+        window.initialFirstResponder = browser.collectionView
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -156,7 +165,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     /// Opens a folder in the grid, or an image straight in the viewer with its folder behind it.
-    func open(_ url: URL, focus: Focus = .grid) {
+    /// `subfolder` is the folder come from, to select when the grid shows folder tiles.
+    func open(_ url: URL, focus: Focus = .grid, selecting subfolder: URL? = nil) {
         let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
         let folder = isDirectory ? url : url.deletingLastPathComponent()
         FolderAccess.remember(folder)
@@ -178,6 +188,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
                 openViewer(at: index, animated: false)
             } else {
                 browser.collectionView.scroll(.zero)
+                // With the folder columns showing there are no tiles; the columns mark it instead.
+                if let subfolder, browser.showsFolderTiles { browser.reveal([subfolder]) }
                 if let entry = pendingEntry, openingCount == 0 {
                     pendingEntry = nil
                     perform(entry)
@@ -203,12 +215,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         switch entry {
         // The picture last viewed here if it is still selected, else the first.
         case .viewer: browser.openSelection()
-        case .grid: browser.enter()
+        case .grid: if !browser.enter() { emptyState.focus() }
         }
     }
 
     func modelChanged(_ change: FolderModel.Change) {
-        browser.reload()
+        let emptyStateHadFocus = emptyState.hasFocus
+        browser.reload(change)
         if !model.isLoading, let folder = model.folder, !model.includesSubfolders {
             folderColumns.reveal(folder, subfolders: model.subfolderURLs)
         }
@@ -223,8 +236,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
                 emptyState.show(model.isFiltered ? .noMatches : .noImages(folder: model.folder?.lastPathComponent ?? ""))
             }
         } else {
-            emptyState.isHidden = true
+            emptyState.hide()
         }
+        // The button that had the keyboard is gone, usually because it did its work.
+        if emptyStateHadFocus, !emptyState.hasFocus { browser.focus() }
         if mode == .browser { inspector.update(browser.selectedItems.first) }
         updateChrome()
     }
@@ -366,9 +381,34 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if mode == .viewer { viewer.view.flashMessage(text) } else { gridHUD.flash(text, announce: true) }
     }
 
-    func confirmSort(to folder: URL, copy: Bool) {
-        let name = folder.lastPathComponent
-        confirm(copy ? String(localized: "Copied to \(name)") : String(localized: "Moved to \(name)"))
+    /// Says what really happened to the files, and after undo or redo shows them.
+    private func operationFinished(_ outcome: FileOperations.Outcome) {
+        switch outcome {
+        case .moved(let count, let folder):
+            let name = folder.lastPathComponent
+            confirm(count == 1 ? String(localized: "Moved to \(name)") : String(localized: "\(count) moved to \(name)"))
+        case .copied(let count, let folder):
+            let name = folder.lastPathComponent
+            confirm(count == 1 ? String(localized: "Copied to \(name)") : String(localized: "\(count) copied to \(name)"))
+        case .trashed(let count):
+            confirm(count == 1 ? String(localized: "Moved to the Trash") : String(localized: "\(count) moved to the Trash"))
+        case .alreadyIn(let folder):
+            confirm(String(localized: "Already in \(folder.lastPathComponent)"))
+        case .undone(let action, let files):
+            reveal(files)
+            confirm(String(localized: "Undid \(action)"))
+        case .redone(let action, let files):
+            reveal(files)
+            confirm(String(localized: "Redid \(action)"))
+        }
+    }
+
+    private func reveal(_ files: [URL]) {
+        if mode == .viewer {
+            files.first.map(viewer.reveal)
+        } else {
+            browser.reveal(files)
+        }
     }
 
     func updateChrome() {
@@ -412,7 +452,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             }
         }
         sizeSlider?.doubleValue = Double(browser.tileSide)
-        sizeSlider?.isHidden = mode != .browser
+        // The welcome page has no thumbnails to size, and says what the number keys do itself.
+        sizeSlider?.isHidden = mode != .browser || model.folder == nil
+        sortBar.showsHint = model.folder != nil
+        updateFilterItem()
     }
 
     // MARK: - Keys that bypass the menus
@@ -425,10 +468,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         guard !modifiers.contains(.command), !modifiers.contains(.control) else { return false }
         let digitKeys = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
         guard let slot = digitKeys.firstIndex(of: Int(event.keyCode)) else { return false }
-        if event.isARepeat { return true }
         if modifiers.contains(.option) {
+            if event.isARepeat { return true }
             chooseTarget(slot)
-        } else {
+        } else if mode == .browser, folderColumns.hasFocus {
+            // In the columns digits are part of a folder's name ("2024"), typed to jump to it.
+            return false
+        } else if !event.isARepeat {
             sort(to: slot, copy: modifiers.contains(.shift) != Preferences.numberKeysCopy)
         }
         return true

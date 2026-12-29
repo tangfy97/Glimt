@@ -4,6 +4,33 @@ All notable changes to Glimt are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- The viewer works with a mouse: double-click to look closely at that spot and again to see the whole picture, drag to move around a zoomed picture, and right-click for the same menu as in the grid. While you are zoomed in, the scroll bars show which part of the picture you are looking at.
+- Drop files or a folder anywhere in the window to open them, not only on a picture in the viewer.
+- Undo and redo say what they did ("Undid Move"). In the grid the restored pictures are selected; in the viewer the restored picture comes back into view.
+- The buttons on the welcome page and on an empty folder can be used from the keyboard: Tab reaches them, and Return presses the main one.
+- Folder columns can be resized: drag the line to the right of a column, or double-click it to fit the longest name. Glimt remembers the width for each folder.
+- A picture that can't be read has a warning sign in the grid instead of an empty frame.
+
+### Changed
+- When pictures leave the grid or come back, the others slide into their new places instead of jumping. With Reduce Motion on, they move at once.
+- The filter button in the toolbar is filled in while a filter is on.
+- The toolbar groups sorting and filtering apart from sharing, the slideshow and info.
+- The folder columns always start with a whole column at the left, and a folder without subfolders no longer leaves an empty column.
+- Opening a folder no longer flashes "Reading the folder…" when it takes only a moment.
+- The welcome page explains the number keys once, and hides the thumbnail size slider.
+- Confirmations such as "3 moved to Keepers" appear once the files have actually moved, and count only the pictures you chose, not their RAW partners and sidecars.
+- After you sort or delete several pictures at once, only the next picture is selected.
+- The keyboard shortcuts panel has a solid background, easier to read symbols and lined-up columns, fits narrow windows, and closes with Esc before the viewer does.
+- Small grey text in Settings, the Info panel, the file info and the shortcuts panel is darker in light mode.
+
+### Fixed
+- ⌘↑ could quit Glimt when the folder columns were showing.
+- The selection could jump to other pictures when files were added, removed or renamed in the open folder.
+- Number keys pressed in the folder columns moved the pictures selected in the grid. They now jump to a folder whose name starts with that digit.
+- Pictures in a folder you had just opened could look selected when they weren't.
+- Pressing ↑ and ↓ quickly in the folder columns could skip back to the folder before, as if a key press had been lost.
+
 ## [0.1.6] - 2026-12-03
 
 ### Changed

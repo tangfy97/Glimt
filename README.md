@@ -39,7 +39,7 @@ Glimt is for going through a lot of pictures quickly: the hundreds from a trip, 
 
 **Look**
 - System pinch-to-zoom, smart zoom, and inertia, as smooth as Preview
-- Hold `Z` for a 100% look at the pointer, release to come back
+- Double-click for a 100% look at that spot, drag to move around; or hold `Z` and release to come back
 - Keep the same zoom and position while paging, to compare a burst for focus
 - RAW files show their embedded preview immediately; zooming in decodes the RAW
 - Videos and animated GIF, PNG, WebP and HEIC play inline

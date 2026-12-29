@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Strictly neutral greys. A tinted surround shifts how the eye reads a photo's white balance,
 /// so a viewer must not have one; the grid uses the system's own content background so it
@@ -27,6 +28,11 @@ enum Palette {
             return NSColor(srgbRed: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1)
         }
     }
+}
+
+extension ShapeStyle where Self == Color {
+    /// `Palette.secondaryText` for SwiftUI, in place of `.secondary`.
+    static var secondaryText: Color { Color(nsColor: Palette.secondaryText) }
 }
 
 /// Small transient label for zoom level and short confirmations ("Moved to Keepers").
@@ -119,62 +125,139 @@ final class InfoOverlayView: NSVisualEffectView {
         for (index, line) in lines.enumerated() {
             let label = NSTextField(labelWithString: line)
             label.font = index == 0 ? .systemFont(ofSize: 12, weight: .semibold) : .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-            label.textColor = index == 0 ? .labelColor : .secondaryLabelColor
+            label.textColor = .labelColor
             label.lineBreakMode = .byTruncatingMiddle
             stack.addArrangedSubview(label)
         }
     }
 }
 
-/// The `?` sheet: every shortcut on one panel, closed with `?` or Esc.
-final class ShortcutSheetView: NSVisualEffectView {
+/// The `?` sheet: every shortcut on one panel, closed with `?` or Esc. Three columns where there
+/// is room, then two, then one; what still doesn't fit scrolls.
+final class ShortcutSheetView: NSView {
+    private static let inset = NSSize(width: 22, height: 18)
+    private static let spacing: CGFloat = 28
+
+    /// Which groups share a column, widest arrangement first.
+    private static let arrangements = [[[0], [1], [2]], [[0], [1, 2]], [[0, 1, 2]]]
+
+    private let scrollView = NSScrollView()
+    private let page = FlippedView()
+    private let grids = Shortcuts.groups.map { ShortcutSheetView.grid(for: $0) }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        material = .hudWindow
-        blendingMode = .withinWindow
-        state = .active
         wantsLayer = true
-        layer?.cornerRadius = 10
-        layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
-
-        let columns = NSStackView()
-        columns.orientation = .horizontal
-        columns.alignment = .top
-        columns.spacing = 28
-        for group in Shortcuts.groups {
-            let grid = NSGridView()
-            grid.rowSpacing = 5
-            grid.columnSpacing = 12
-            let title = NSTextField(labelWithString: group.title)
-            title.font = .systemFont(ofSize: 12, weight: .semibold)
-            grid.addRow(with: [title, NSGridCell.emptyContentView])
-            grid.cell(atColumnIndex: 0, rowIndex: 0).row?.bottomPadding = 4
-            for entry in group.entries {
-                let keys = NSTextField(labelWithString: entry.keys)
-                keys.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
-                keys.textColor = .labelColor
-                let action = NSTextField(labelWithString: entry.action)
-                action.font = .systemFont(ofSize: 12)
-                action.textColor = .secondaryLabelColor
-                grid.addRow(with: [keys, action])
-            }
-            grid.column(at: 0).xPlacement = .trailing
-            columns.addArrangedSubview(grid)
-        }
-        columns.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(columns)
-        NSLayoutConstraint.activate([
-            columns.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 22),
-            columns.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -22),
-            columns.topAnchor.constraint(equalTo: topAnchor, constant: 18),
-            columns.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -18),
-        ])
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+        grids.forEach(page.addSubview)
+        scrollView.documentView = page
+        scrollView.drawsBackground = false
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.scrollerStyle = .overlay
+        scrollView.automaticallyAdjustsContentInsets = false
+        scrollView.frame = bounds
+        scrollView.autoresizingMask = [.width, .height]
+        addSubview(scrollView)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    /// Over a picture the sheet is a card of its own; in the Keyboard Shortcuts panel the window
+    /// is the card already.
+    var isFloating = false {
+        didSet {
+            let shadow = NSShadow()
+            shadow.shadowColor = NSColor.black.withAlphaComponent(0.3)
+            shadow.shadowBlurRadius = 24
+            shadow.shadowOffset = NSSize(width: 0, height: -8)
+            self.shadow = isFloating ? shadow : nil
+            needsDisplay = true
+        }
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        guard let layer else { return }
+        // Opaque: small text can't stay legible over whatever picture happens to be behind it.
+        // The hairline holds the edge where the picture is as pale or as dark as the sheet.
+        layer.backgroundColor = isFloating ? NSColor.windowBackgroundColor.cgColor : nil
+        layer.borderColor = NSColor.separatorColor.cgColor
+        layer.borderWidth = isFloating ? 1 : 0
+        layer.cornerRadius = isFloating ? 10 : 0
+        layer.cornerCurve = .continuous
+    }
+
+    private static func grid(for group: Shortcuts.Group) -> NSGridView {
+        let grid = NSGridView()
+        grid.rowSpacing = 5
+        grid.columnSpacing = 12
+        let title = NSTextField(labelWithString: group.title)
+        title.font = .systemFont(ofSize: 12, weight: .semibold)
+        grid.addRow(with: [title, NSGridCell.emptyContentView])
+        grid.cell(atColumnIndex: 0, rowIndex: 0).row?.bottomPadding = 4
+        for entry in group.entries {
+            let keys = NSTextField(labelWithString: entry.keys)
+            // Not monospaced: ⌘ ⌥ ⇧ ⌫ squeezed into one digit's width run together.
+            keys.font = .systemFont(ofSize: 12, weight: .medium)
+            keys.textColor = .labelColor
+            let action = NSTextField(labelWithString: entry.action)
+            action.font = .systemFont(ofSize: 12)
+            action.textColor = Palette.secondaryText
+            grid.addRow(with: [keys, action])
+        }
+        grid.column(at: 0).xPlacement = .trailing
+        return grid
+    }
+
+    /// Centres the sheet in `area`, in the widest arrangement that fits.
+    func fit(in area: NSRect) {
+        let available = area.insetBy(dx: 16, dy: 16).size
+        let sizes = grids.map(\.fittingSize)
+        func columnWidth(_ column: [Int]) -> CGFloat { column.map { sizes[$0].width }.max() ?? 0 }
+        func width(_ columns: [[Int]]) -> CGFloat {
+            columns.map(columnWidth).reduce(0, +) + CGFloat(columns.count - 1) * Self.spacing + 2 * Self.inset.width
+        }
+        let columns = Self.arrangements.first { width($0) <= available.width } ?? Self.arrangements[2]
+
+        var x = Self.inset.width
+        var height: CGFloat = 0
+        for column in columns {
+            var y = Self.inset.height
+            for index in column {
+                grids[index].frame = NSRect(origin: NSPoint(x: x, y: y), size: sizes[index])
+                y += sizes[index].height + Self.inset.height
+            }
+            height = max(height, y)
+            x += columnWidth(column) + Self.spacing
+        }
+        page.frame = NSRect(x: 0, y: 0, width: width(columns), height: height)
+        let size = NSSize(width: min(page.frame.width, available.width), height: min(height, available.height))
+        let origin = NSPoint(x: (area.midX - size.width / 2).rounded(), y: (area.midY - size.height / 2).rounded())
+        frame = NSRect(origin: origin, size: size)
+    }
+
+    /// ↑ ↓ Page Up and Page Down scroll the sheet when it doesn't all fit.
+    func handleKey(_ key: Int) -> Bool {
+        let clip = scrollView.contentView
+        guard page.frame.height > clip.bounds.height + 1 else { return false }
+        var bounds = clip.bounds
+        switch key {
+        case NSUpArrowFunctionKey: bounds.origin.y -= 40
+        case NSDownArrowFunctionKey: bounds.origin.y += 40
+        case NSPageUpFunctionKey: bounds.origin.y -= bounds.height * 0.9
+        case NSPageDownFunctionKey: bounds.origin.y += bounds.height * 0.9
+        default: return false
+        }
+        clip.setBoundsOrigin(clip.constrainBoundsRect(bounds).origin)
+        scrollView.reflectScrolledClipView(clip)
+        return true
+    }
+}
+
+private final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }
 
 /// What the window shows when there is nothing to show: welcome with recent folders, reading,
@@ -196,14 +279,16 @@ final class PlaceholderView: NSView {
     var onAllowAccess: ((URL) -> Void)?
     /// Clicking Clear Search and Filter.
     var onClearFilter: (() -> Void)?
+    /// Tab past the last button, or Shift-Tab past the first.
+    var onLeave: (() -> Void)?
 
     private let stack = NSStackView()
     private let title = NSTextField(labelWithString: "")
     private let detail = NSTextField(wrappingLabelWithString: "")
     private let recents = NSStackView()
     private let spinner = NSProgressIndicator()
-    private let allowButton = NSButton(title: String(localized: "Allow Access…"), target: nil, action: nil)
-    private let clearButton = NSButton(title: String(localized: "Clear Search and Filter"), target: nil, action: nil)
+    private let allowButton = PlaceholderButton(title: String(localized: "Allow Access…"), target: nil, action: nil)
+    private let clearButton = PlaceholderButton(title: String(localized: "Clear Search and Filter"), target: nil, action: nil)
     private var recentURLs: [URL] = []
     private var accessFolder: URL?
     private var isWelcome = false
@@ -243,6 +328,9 @@ final class PlaceholderView: NSView {
         allowButton.target = self
         allowButton.action = #selector(allowAccess)
         allowButton.isHidden = true
+        for button in [allowButton, clearButton] {
+            button.onMove = { [weak self, unowned button] step in self?.move(from: button, by: step) }
+        }
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         // Set off-centre, towards the upper left, like a page rather than a dialog.
@@ -266,13 +354,75 @@ final class PlaceholderView: NSView {
         return nil
     }
 
+    // MARK: - Keyboard
+
+    /// The buttons showing now, top to bottom.
+    private var buttons: [PlaceholderButton] {
+        guard !isHidden else { return [] }
+        return [allowButton, clearButton].filter { !$0.isHidden } + recents.arrangedSubviews.compactMap { $0 as? PlaceholderButton }
+    }
+
+    var hasFocus: Bool {
+        guard let responder = window?.firstResponder as? NSView else { return false }
+        return responder.isDescendant(of: self)
+    }
+
+    /// Puts the keyboard on the first button. Returns false when there is none.
+    @discardableResult
+    func focus() -> Bool {
+        guard let first = buttons.first else { return false }
+        return window?.makeFirstResponder(first) ?? false
+    }
+
+    /// Return in the grid or the columns, when there are no pictures to open.
+    func performMainAction() {
+        guard !isHidden else { return }
+        [allowButton, clearButton].first { !$0.isHidden }?.performClick(nil)
+    }
+
+    private func move(from button: PlaceholderButton, by step: Int) {
+        let buttons = buttons
+        guard let index = buttons.firstIndex(of: button) else { return }
+        if let next = buttons[safe: index + step] { window?.makeFirstResponder(next) } else { onLeave?() }
+    }
+
     private static func serif(size: CGFloat) -> NSFont {
         let base = NSFont.systemFont(ofSize: size, weight: .regular)
         guard let descriptor = base.fontDescriptor.withDesign(.serif) else { return base }
         return NSFont(descriptor: descriptor, size: size) ?? base
     }
 
+    /// Most folders are read before anyone could read "Reading the folder…", so that only shows
+    /// when a folder takes longer than a moment.
+    private static let loadingDelay = 0.2
+    private var loadingFolder: String?
+    private var generation = 0
+
     func show(_ content: Content) {
+        guard case .loading(let folder) = content else {
+            hide()
+            display(content)
+            return
+        }
+        guard folder != loadingFolder else { return }
+        hide()
+        loadingFolder = folder
+        let generation = generation
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.loadingDelay) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, generation == self.generation else { return }
+                self.display(content)
+            }
+        }
+    }
+
+    func hide() {
+        generation += 1
+        loadingFolder = nil
+        isHidden = true
+    }
+
+    private func display(_ content: Content) {
         isHidden = false
         isWelcome = false
         spinner.stopAnimation(nil)
@@ -334,7 +484,8 @@ final class PlaceholderView: NSView {
         recents.addArrangedSubview(header)
         recents.setCustomSpacing(6, after: header)
         for (index, url) in recentURLs.prefix(6).enumerated() {
-            let button = NSButton(title: "", target: self, action: #selector(openRecent(_:)))
+            let button = PlaceholderButton(title: "", target: self, action: #selector(openRecent(_:)))
+            button.onMove = { [weak self, unowned button] step in self?.move(from: button, by: step) }
             button.isBordered = false
             button.tag = index
             let parent = FolderAccess.abbreviated(url.deletingLastPathComponent().path)
@@ -357,6 +508,23 @@ final class PlaceholderView: NSView {
     @objc private func openRecent(_ sender: NSButton) {
         guard recentURLs.indices.contains(sender.tag) else { return }
         onOpen?(recentURLs[sender.tag])
+    }
+}
+
+/// A button the keyboard reaches whatever the system's Keyboard Navigation setting: Tab or ↑ ↓ to
+/// move, Return or Space to press.
+private final class PlaceholderButton: NSButton {
+    var onMove: ((Int) -> Void)?
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func keyDown(with event: NSEvent) {
+        switch event.charactersIgnoringModifiers?.unicodeScalars.first.map({ Int($0.value) }) {
+        case 0x0D, 0x03, 0x20: performClick(nil) // return, enter, space
+        case 0x09, NSDownArrowFunctionKey: onMove?(1) // tab
+        case 0x19, NSUpArrowFunctionKey: onMove?(-1) // shift-tab
+        default: super.keyDown(with: event)
+        }
     }
 }
 

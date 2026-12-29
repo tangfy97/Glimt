@@ -40,7 +40,10 @@ final class SelfTest {
         do {
             try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: keep, withIntermediateDirectories: true)
-            for name in ["a.jpg", "b.jpg", "c.jpg"] { try writeImage(photos.appendingPathComponent(name)) }
+            for name in ["a.jpg", "b.jpg", "c.jpg"] {
+                // b.jpg is large enough to pan in both directions once zoomed in.
+                try writeImage(photos.appendingPathComponent(name), scale: name == "b.jpg" ? 10 : 1)
+            }
         } catch {
             check("set up fixtures", false)
             return
@@ -198,12 +201,130 @@ final class SelfTest {
         window.open(photos)
         await until("back in photos") { self.samePath(self.window.model.folder, self.photos) && self.window.model.media.count >= 3 }
 
+        await runInteraction(step: step)
+
         window.model.sortKey = .kind
         check("sort by kind puts JPEG before PNG", window.model.media.map(\.name).firstIndex(of: "a.jpg")! < window.model.media.map(\.name).firstIndex(of: "pair.png")!)
         window.model.sortKey = .name
     }
 
+    /// Selection, confirmations' facts and the viewer's keys and mouse, on the window itself.
+    private func runInteraction(step: (() -> Void) -> Void) async {
+        let operations = window.operations
+        let undo = operations.undoManager
+        let grid = window.browser
+        func selected() -> [String] { grid.selectedItems.map(\.name) }
+        func select(_ names: String...) {
+            let paths = names.compactMap { name in window.model.media.firstIndex { $0.name == name } }
+            grid.collectionView.selectionIndexPaths = Set(paths.map { IndexPath(item: $0, section: 0) })
+        }
+        var outcomes: [FileOperations.Outcome] = []
+        let handler = operations.onFinished
+        operations.onFinished = { outcomes.append($0); handler?($0) }
+        let (sortKey, ascending) = (window.model.sortKey, window.model.ascending)
+        window.model.sortKey = .name
+        window.model.ascending = true
+        defer {
+            operations.onFinished = handler
+            window.model.sortKey = sortKey
+            window.model.ascending = ascending
+        }
+
+        // ⌘↑ with the columns showing: the folder come from is marked there, not as a grid index.
+        let nested = photos.appendingPathComponent("nested")
+        select("a.jpg", "b.jpg", "c.jpg")
+        grid.collectionView.layoutSubtreeIfNeeded()
+        window.open(nested)
+        await until("nested opens") { self.samePath(self.window.model.folder, nested) && !self.window.model.isLoading }
+        window.openEnclosingFolder(nil)
+        await until("⌘↑ opens the parent") { self.samePath(self.window.model.folder, self.photos) && self.window.model.media.count >= 3 }
+        try? await Task.sleep(for: .milliseconds(150))
+        check("⌘↑ selects no unrelated picture", selected().isEmpty)
+        check("…and none looks selected", !grid.collectionView.visibleItems().contains { $0.isSelected })
+
+        select("b.jpg", "c.jpg")
+        window.model.ascending.toggle()
+        check("reversing the order keeps the same pictures selected", Set(selected()) == ["b.jpg", "c.jpg"])
+        window.model.ascending.toggle()
+
+        select("a.jpg", "b.jpg")
+        step { operations.move(window.targetURLs(), into: keep) }
+        check("after moving two, only the next picture is selected", selected() == ["c.jpg"])
+        check("the rest slide into place", grid.isReflowing || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        await until("the move reports both files") { outcomes.last == .moved(2, to: self.keep) }
+        undo.undo()
+        await until("undo selects the two that came back") { Set(selected()) == ["a.jpg", "b.jpg"] }
+        await until("tiles come to rest") { !grid.isReflowing }
+
+        let broken = photos.appendingPathComponent("broken.jpg")
+        try? Data("not a picture".utf8).write(to: broken)
+        func brokenTile() -> ThumbnailTileView? {
+            grid.collectionView.visibleItems().lazy.compactMap { $0 as? ThumbnailCell }.first { $0.representedURL?.lastPathComponent == "broken.jpg" }?.tile
+        }
+        await until("a file that can’t be read says so in the grid") { brokenTile()?.isUnreadable == true }
+        try? FileManager.default.removeItem(at: broken)
+        await until("…and leaves with the file") { !self.window.model.media.contains { $0.name == "broken.jpg" } }
+
+        window.model.kindFilter = .videos
+        let filtered = window.filterItem?.image
+        window.model.kindFilter = .all
+        check("the toolbar shows that a filter is on", filtered != nil && filtered !== window.filterItem?.image)
+        select("a.jpg")
+        operations.move(window.targetURLs(), into: photos)
+        check("moving a file to its own folder says so", outcomes.last == .alreadyIn(photos))
+
+        // Digits in the columns are typing, not sorting.
+        // Nothing is selected here, so a digit that did sort would only beep.
+        grid.collectionView.deselectAll(nil)
+        let count = window.model.media.count
+        let keyHandler = (window.window as? MainWindow)?.keyHandler
+        window.folderColumns.focus()
+        check("a digit in the folder columns is left to them", keyHandler?(digit(2)) == false)
+
+        // Viewer: undo comes back to the picture, Esc closes the shortcuts first, mouse zoom and pan.
+        select("b.jpg")
+        window.openViewer(at: window.model.media.firstIndex { $0.name == "b.jpg" } ?? 0, animated: false)
+        step { operations.move(window.targetURLs(), into: keep) }
+        check("sorting in the viewer goes on to the next picture", window.viewer.currentItem?.name == "c.jpg")
+        undo.undo()
+        await until("undo in the viewer goes back to the picture") { self.window.viewer.currentItem?.name == "b.jpg" }
+
+        let view = window.viewer.view
+        await until("the picture shows") { view.hasImage }
+        view.keyDown(with: key(0x3F))
+        view.keyDown(with: key(0x1B))
+        check("Esc closes the shortcuts and stays in the viewer", !view.isShowingShortcuts && window.mode == .viewer)
+        let center = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        view.zoom(by: 400, animated: false)
+        check("zoomed in", !view.isFitMode)
+        let before = view.visibleImageRect
+        check("a zoomed picture can be dragged", view.beginDrag(at: center))
+        view.drag(to: NSPoint(x: center.x + 40, y: center.y - 30))
+        let after = view.visibleImageRect
+        check("…and follows the pointer", after.minX < before.minX && after.minY > before.minY)
+        view.toggleCloseUp(at: center)
+        await until("double-click goes back to the whole picture") { view.isFitMode }
+        check("nothing to drag then", !view.beginDrag(at: center))
+        view.toggleCloseUp(at: center)
+        await until("double-click zooms in") { !view.isFitMode }
+        check("the viewer has a context menu", window.viewerControllerContextMenu(window.viewer)?.items.isEmpty == false)
+        window.closeViewer(animated: false)
+
+        // An empty state's button answers Return.
+        window.model.searchText = "no such picture"
+        grid.focus()
+        grid.collectionView.keyDown(with: key(0x0D))
+        check("Return on “Nothing matches” clears the search", window.model.searchText.isEmpty && window.model.media.count == count)
+    }
+
     // MARK: - Helpers
+
+    private func digit(_ number: Int) -> NSEvent {
+        let codes: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+        return NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                windowNumber: window.window?.windowNumber ?? 0, context: nil, characters: "\(number)",
+                                charactersIgnoringModifiers: "\(number)", isARepeat: false, keyCode: codes[number - 1])!
+    }
 
     private func check(_ name: String, _ passed: Bool) {
         if !passed { failures += 1 }
@@ -253,11 +374,11 @@ final class SelfTest {
         (try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.tagNamesKey]))?.tagNames ?? []
     }
 
-    private func writeImage(_ url: URL) throws {
-        let context = CGContext(data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 0,
+    private func writeImage(_ url: URL, scale: Int = 1) throws {
+        let context = CGContext(data: nil, width: 64 * scale, height: 48 * scale, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         context.setFillColor(CGColor(srgbRed: 0.3, green: 0.5, blue: 0.7, alpha: 1))
-        context.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
+        context.fill(CGRect(x: 0, y: 0, width: 64 * scale, height: 48 * scale))
         guard let image = context.makeImage(),
               let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
         CGImageDestinationAddImage(destination, image, nil)

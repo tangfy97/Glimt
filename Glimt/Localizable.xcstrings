@@ -41,12 +41,38 @@
         }
       }
     },
+    "%@, can’t be opened": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，无法打开"
+          }
+        }
+      }
+    },
     "%lld": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld copied to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld copied to %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将 %1$lld 项拷贝到“%2$@”"
           }
         }
       }
@@ -73,6 +99,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 项"
+          }
+        }
+      }
+    },
+    "%lld moved to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld moved to %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将 %1$lld 项移到“%2$@”"
+          }
+        }
+      }
+    },
+    "%lld moved to the Trash": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将 %lld 项移到废纸篓"
           }
         }
       }
@@ -212,6 +264,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "允许访问…"
+          }
+        }
+      }
+    },
+    "Already in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经在“%@”里"
           }
         }
       }
@@ -1848,6 +1910,16 @@
         }
       }
     },
+    "Redid %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已重做：%@"
+          }
+        }
+      }
+    },
     "Redo": {
       "localizations": {
         "zh-Hans": {
@@ -2530,6 +2602,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "切换访达标签"
+          }
+        }
+      }
+    },
+    "Undid %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已撤销：%@"
           }
         }
       }

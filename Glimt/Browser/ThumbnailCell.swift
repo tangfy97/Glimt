@@ -17,6 +17,7 @@ final class ThumbnailCell: NSCollectionViewItem {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        view.layer?.removeAnimation(forKey: BrowserController.reflowKey)
         ThumbnailStore.shared.cancel(token)
         token = nil
         representedURL = nil
@@ -35,6 +36,17 @@ final class ThumbnailTileView: NSView {
     private let nameLabel = NSTextField(labelWithString: "")
     private let nameBackground = CALayer()
     private var tagDots: [CALayer] = []
+    /// Stands in the empty frame of a file that can't be read, so it doesn't look unfinished.
+    private lazy var unreadableMark: NSImageView = {
+        let mark = NSImageView()
+        mark.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+        mark.contentTintColor = Palette.secondaryText
+        mark.setAccessibilityElement(false)
+        mark.isHidden = true
+        addSubview(mark)
+        return mark
+    }()
+    private(set) var isUnreadable = false
 
     private var imageAspect: CGFloat?
     private var tagColors: [NSColor] = []
@@ -104,6 +116,7 @@ final class ThumbnailTileView: NSView {
     func reset() {
         imageLayer.contents = nil
         imageAspect = nil
+        if isUnreadable { setUnreadable(false) }
         badge.isHidden = true
         badgeBackground.isHidden = true
         setTags([])
@@ -124,7 +137,17 @@ final class ThumbnailTileView: NSView {
         needsLayout = true
     }
 
+    func setUnreadable(_ unreadable: Bool = true) {
+        isUnreadable = unreadable
+        unreadableMark.isHidden = !unreadable
+        if unreadable {
+            setAccessibilityLabel(String(localized: "\(nameLabel.stringValue), can’t be opened"))
+            needsLayout = true
+        }
+    }
+
     func setImage(_ contents: Any?, aspect: CGFloat) {
+        if isUnreadable { setUnreadable(false) }
         imageLayer.contents = contents
         imageAspect = aspect
         needsLayout = true
@@ -168,6 +191,11 @@ final class ThumbnailTileView: NSView {
         let image = imageRect
         imageLayer.frame = image
         plate.frame = image.insetBy(dx: -3, dy: -3)
+
+        if isUnreadable {
+            unreadableMark.symbolConfiguration = .init(pointSize: min(max(image.width * 0.14, 14), 36), weight: .light)
+            unreadableMark.frame = image
+        }
 
         let badgeSize = badge.preferredFrameSize()
         let badgeFrame = NSRect(x: image.maxX - badgeSize.width - 12, y: image.maxY - badgeSize.height - 8,

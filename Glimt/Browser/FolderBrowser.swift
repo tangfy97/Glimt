@@ -8,6 +8,8 @@ final class FolderNode: NSObject {
     let title: String
     var children: [FolderNode]?
     private var isLoading = false
+    /// Everyone waiting for the listing under way.
+    private var waiting: [@MainActor () -> Void] = []
 
     init(url: URL, title: String) {
         self.url = url
@@ -21,6 +23,7 @@ final class FolderNode: NSObject {
     /// Lists subfolders in the background; `done` runs on the main actor once they are known.
     func loadChildren(_ done: @escaping @MainActor () -> Void) {
         if children != nil { return done() }
+        waiting.append(done)
         guard !isLoading else { return }
         isLoading = true
         let url = self.url
@@ -28,7 +31,9 @@ final class FolderNode: NSObject {
             let urls = await Task.detached(priority: .userInitiated) { Self.subfolders(of: url) }.value
             self.isLoading = false
             self.setChildren(urls)
-            done()
+            let waiting = self.waiting
+            self.waiting = []
+            waiting.forEach { $0() }
         }
     }
 
@@ -58,6 +63,7 @@ final class FolderNode: NSObject {
 /// 16 pt from a column's edge, so the first column's names line up with the thumbnails below.
 private enum ColumnMetrics {
     static let width: CGFloat = 192
+    static let widthRange: ClosedRange<CGFloat> = 96...480
     static let rowHeight: CGFloat = 24
     static let textInset: CGFloat = 16
     /// The bookmark tick: 3 × 14 pt, 6 pt to the left of the name.
@@ -65,6 +71,7 @@ private enum ColumnMetrics {
     static let tickWidth: CGFloat = 3
     static let tickHeight: CGFloat = 14
     static let verticalPadding: CGFloat = 8
+    static let textToChevron: CGFloat = 8
     /// Gap between the places and the volumes in the first column.
     static let groupGap: CGFloat = 8
 }
@@ -89,9 +96,11 @@ final class FolderBrowserController: NSObject {
     private var columns: [FolderColumn] = []
     /// The selected folder in each column, left to right; the last one is the open folder.
     private var path: [FolderNode] = []
+    private var widths = Preferences.folderColumnWidths
     private var isApplying = false
     private var revealGeneration = 0
-    private var pendingOpen: DispatchWorkItem?
+    /// The folder the user has just moved to, opened once they settle on it.
+    private var pendingOpen: (url: URL, work: DispatchWorkItem)?
 
     var selectedURL: URL? { path.last?.url }
 
@@ -129,16 +138,19 @@ final class FolderBrowserController: NSObject {
 
     fileprivate func enter(_ entry: Entry) {
         // Open the folder now rather than after the arrow-key pause, so the grid shows it.
-        if let pendingOpen, let url = selectedURL {
-            pendingOpen.cancel()
+        if let pendingOpen {
+            pendingOpen.work.cancel()
             self.pendingOpen = nil
-            onOpen?(url)
+            onOpen?(pendingOpen.url)
         }
         onEnter?(entry)
     }
 
     override init() {
         super.init()
+        view.onResize = { [weak self] index, width in self?.setWidth(width, ofColumn: index) }
+        view.onResizeEnded = { [weak self] in self.map { Preferences.folderColumnWidths = $0.widths } }
+        view.fittingWidth = { [weak self] index in self?.columns[safe: index]?.fittingWidth ?? ColumnMetrics.width }
         reloadRoots()
         rebuildColumns()
         let center = NSWorkspace.shared.notificationCenter
@@ -205,8 +217,7 @@ final class FolderBrowserController: NSObject {
             column.select(column.index < path.count ? path[column.index] : nil)
         }
         isApplying = false
-        view.setColumns(columns.map(\.scrollView))
-        view.scrollToLastColumn()
+        showColumns()
         for column in columns { column.centreSelection() }
         if hadFocus && !hasFocus { focus() }
 
@@ -214,8 +225,30 @@ final class FolderBrowserController: NSObject {
             last.loadChildren { [weak self] in
                 guard let self, self.columns.last?.parent === last else { return }
                 self.columns.last?.reloadRows()
+                self.showColumns()
             }
         }
+    }
+
+    /// A folder without subfolders gets no column, only the room one would take, so the others
+    /// stay put while ↑ and ↓ pass folders with and without subfolders.
+    private func showColumns() {
+        let shown = columns.count > 1 && columns[columns.count - 1].rows.isEmpty ? columns.dropLast() : columns[...]
+        view.setColumns(shown.map(\.scrollView), widths: columns.map(width))
+        view.scrollToLastColumn()
+    }
+
+    private func width(of column: FolderColumn) -> CGFloat {
+        widths[column.widthKey].map { CGFloat($0) } ?? ColumnMetrics.width
+    }
+
+    private func setWidth(_ width: CGFloat, ofColumn index: Int) {
+        guard let column = columns[safe: index] else { return }
+        let range = ColumnMetrics.widthRange
+        widths[column.widthKey] = Double(min(max(width.rounded(), range.lowerBound), range.upperBound))
+        // Folders come and go; forget one rather than collect them for ever.
+        if widths.count > 200, let other = widths.keys.first(where: { $0 != column.widthKey }) { widths[other] = nil }
+        view.setWidths(columns.map(self.width))
     }
 
     fileprivate func selectionChanged(in column: FolderColumn) {
@@ -246,13 +279,17 @@ final class FolderBrowserController: NSObject {
     }
 
     private func scheduleOpen(_ url: URL) {
-        pendingOpen?.cancel()
+        pendingOpen?.work.cancel()
+        revealGeneration += 1
         // Arrow keys move through folders quickly; open only where the user settles.
         let isKey = NSApp.currentEvent?.type == .keyDown
         let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated { self?.onOpen?(url) }
+            MainActor.assumeIsolated {
+                self?.pendingOpen = nil
+                self?.onOpen?(url)
+            }
         }
-        pendingOpen = work
+        pendingOpen = (url, work)
         DispatchQueue.main.asyncAfter(deadline: .now() + (isKey ? 0.18 : 0), execute: work)
     }
 
@@ -262,6 +299,8 @@ final class FolderBrowserController: NSObject {
     /// `subfolders`, when the caller already has them (the folder model just scanned it), fill
     /// the next column without touching the disk again.
     func reveal(_ folder: URL, subfolders: [URL]? = nil) {
+        // A folder that finishes loading after the user has moved on must not pull them back.
+        if let pendingOpen, pendingOpen.url.standardizedFileURL.path != folder.standardizedFileURL.path { return }
         revealGeneration += 1
         let generation = revealGeneration
         Task {
@@ -355,6 +394,22 @@ final class FolderColumn: NSObject, NSTableViewDataSource, NSTableViewDelegate {
             return
         }
         table.selectRowIndexes([row], byExtendingSelection: false)
+    }
+
+    /// The first column lists places rather than a folder.
+    var widthKey: String { index == 0 ? "" : parent.url.path }
+
+    /// The width that shows every name in full (selected names are semibold, the widest case).
+    var fittingWidth: CGFloat {
+        let names = rows.compactMap { $0?.title }
+        guard !names.isEmpty else { return ColumnMetrics.width }
+        let measure = NSTextField(labelWithString: "")
+        measure.font = .systemFont(ofSize: 13, weight: .semibold)
+        let widest = names.map { name -> CGFloat in
+            measure.stringValue = name
+            return measure.intrinsicContentSize.width
+        }.max() ?? 0
+        return ceil(widest) + 2 * ColumnMetrics.textInset + ColumnMetrics.textToChevron + FolderCellView.chevronWidth + 1
     }
 
     /// Brings the selected folder to the middle of its column (unless it is already in view), so
@@ -491,6 +546,7 @@ final class FolderRowView: NSTableRowView {
 
 /// Name and chevron, both centred on the row; selected names are set in semibold.
 final class FolderCellView: NSTableCellView {
+    static let chevronWidth: CGFloat = 8
     private let chevron = NSImageView()
 
     override init(frame frameRect: NSRect) {
@@ -515,7 +571,7 @@ final class FolderCellView: NSTableCellView {
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             chevron.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -ColumnMetrics.textInset),
             chevron.centerYAnchor.constraint(equalTo: centerYAnchor),
-            label.trailingAnchor.constraint(lessThanOrEqualTo: chevron.leadingAnchor, constant: -8),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: chevron.leadingAnchor, constant: -ColumnMetrics.textToChevron),
         ])
     }
 
@@ -533,13 +589,25 @@ final class FolderCellView: NSTableCellView {
 }
 
 /// The pane: one step greyer than the content below, so it reads as navigation; columns side by
-/// side with hairlines between them, a hairline along the bottom.
+/// side with hairlines between them, a hairline along the bottom. It always comes to rest with a
+/// whole column at its left edge.
 final class FolderColumnsView: NSView {
+    /// Dragging the line to the right of a column.
+    var onResize: ((_ index: Int, _ width: CGFloat) -> Void)?
+    var onResizeEnded: (() -> Void)?
+    /// The width a double-click on that line gives the column.
+    var fittingWidth: ((_ index: Int) -> CGFloat)?
+
     private let scrollView = NSScrollView()
     private let strip = NSView()
     private let bottomSeparator = NSBox()
     private var columnViews: [NSView] = []
-    private var dividers: [NSBox] = []
+    private var dividers: [FolderColumnDivider] = []
+    /// One per column, plus one for the room kept free after the last.
+    private var widths: [CGFloat] = []
+    /// The scroll position that brings the last column into view.
+    private var end: CGFloat = 0
+    private var isResizing = false
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -554,6 +622,7 @@ final class FolderColumnsView: NSView {
         addSubview(scrollView)
         bottomSeparator.boxType = .separator
         addSubview(bottomSeparator)
+        NotificationCenter.default.addObserver(self, selector: #selector(settle), name: NSScrollView.didEndLiveScrollNotification, object: scrollView)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -566,33 +635,89 @@ final class FolderColumnsView: NSView {
         }
     }
 
-    func setColumns(_ views: [NSView]) {
-        guard views.map(ObjectIdentifier.init) != columnViews.map(ObjectIdentifier.init) else { return }
-        for view in columnViews where !views.contains(where: { $0 === view }) { view.removeFromSuperview() }
-        for view in views where view.superview !== strip { strip.addSubview(view) }
-        columnViews = views
-        while dividers.count < views.count {
-            let divider = NSBox()
-            divider.boxType = .separator
-            strip.addSubview(divider)
-            dividers.append(divider)
+    /// `widths` may go on past `views`: that room stays empty.
+    func setColumns(_ views: [NSView], widths: [CGFloat]) {
+        if views.map(ObjectIdentifier.init) != columnViews.map(ObjectIdentifier.init) {
+            for view in columnViews where !views.contains(where: { $0 === view }) { view.removeFromSuperview() }
+            // Below the dividers, which reach a little way into the columns.
+            for view in views where view.superview !== strip { strip.addSubview(view, positioned: .below, relativeTo: nil) }
+            columnViews = views
+            while dividers.count < views.count { addDivider() }
+            needsLayout = true
         }
+        setWidths(widths)
+    }
+
+    func setWidths(_ widths: [CGFloat]) {
+        guard widths != self.widths else { return }
+        self.widths = widths
         needsLayout = true
+    }
+
+    private func addDivider() {
+        let index = dividers.count
+        let divider = FolderColumnDivider()
+        divider.onDragBegan = { [weak self] in
+            self?.isResizing = true
+            return self?.widths[safe: index] ?? ColumnMetrics.width
+        }
+        divider.onDrag = { [weak self] width in self?.onResize?(index, width) }
+        divider.onDragEnded = { [weak self] in
+            self?.isResizing = false
+            self?.needsLayout = true
+            self?.onResizeEnded?()
+        }
+        divider.onDoubleClick = { [weak self] in
+            guard let self, let width = self.fittingWidth?(index) else { return }
+            self.onResize?(index, width)
+        }
+        strip.addSubview(divider)
+        dividers.append(divider)
+    }
+
+    /// The left edge of every column, and the right edge of the last.
+    private var edges: [CGFloat] {
+        widths.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1) }
     }
 
     func scrollToLastColumn() {
         layoutSubtreeIfNeeded()
-        guard let last = columnViews.last else { return }
-        strip.scrollToVisible(last.frame)
+        scroll(to: end)
+    }
+
+    private func scroll(to x: CGFloat) {
+        scrollView.contentView.setBoundsOrigin(NSPoint(x: x, y: 0))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+    }
+
+    /// After a swipe, moves on to the nearest column edge.
+    @objc private func settle() {
+        let clip = scrollView.contentView
+        let x = clip.bounds.minX
+        guard let nearest = (edges.filter { $0 <= end } + [end]).min(by: { abs($0 - x) < abs($1 - x) }), nearest != x else { return }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return scroll(to: nearest) }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            clip.animator().setBoundsOrigin(NSPoint(x: nearest, y: 0))
+        }
+        scrollView.reflectScrolledClipView(clip)
     }
 
     override func layout() {
         super.layout()
         let height = bounds.height - 1
+        let wasAtEnd = scrollView.contentView.bounds.minX == end
         scrollView.frame = NSRect(x: 0, y: 1, width: bounds.width, height: height)
         bottomSeparator.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 1)
-        let width = ColumnMetrics.width
-        strip.frame = NSRect(x: 0, y: 0, width: max(bounds.width, CGFloat(columnViews.count) * width), height: height)
+        let edges = self.edges
+        let total = edges[edges.count - 1]
+        // As many columns as fit, starting with a whole one.
+        let columnStarts = edges.dropLast()
+        end = columnStarts.first { total - $0 <= bounds.width } ?? columnStarts.last ?? 0
+        // Nothing moves under the pointer while a column is being resized.
+        strip.frame = NSRect(x: 0, y: 0, width: max(end + bounds.width, isResizing ? strip.frame.width : 0), height: height)
+        if wasAtEnd, !isResizing { scroll(to: end) }
         // Padding comes from the frame, not content insets, so rows clip at a clean edge
         // instead of sliding into the padding.
         let padding = ColumnMetrics.verticalPadding
@@ -601,12 +726,65 @@ final class FolderColumnsView: NSView {
             // Whole rows only (the first column also has its places/volumes gap), so no column
             // ends on a sliver of a row.
             let visible = index == 0 ? available : (available / ColumnMetrics.rowHeight).rounded(.down) * ColumnMetrics.rowHeight
-            view.frame = NSRect(x: CGFloat(index) * width, y: padding + available - visible, width: width - 1, height: visible)
+            view.frame = NSRect(x: edges[index], y: padding + available - visible, width: edges[index + 1] - edges[index] - 1, height: visible)
         }
         for (index, divider) in dividers.enumerated() {
             divider.isHidden = index >= columnViews.count
-            divider.frame = NSRect(x: CGFloat(index + 1) * width - 1, y: 0, width: 1, height: height)
+            guard !divider.isHidden else { continue }
+            let reach = FolderColumnDivider.reach
+            divider.frame = NSRect(x: edges[index + 1] - 1 - reach, y: 0, width: 2 * reach + 1, height: height)
         }
+    }
+}
+
+/// The hairline to the right of a column. Dragging it sets the column's width; double-clicking
+/// it fits the longest name.
+private final class FolderColumnDivider: NSView {
+    /// How far to either side of the line it can be grabbed.
+    static let reach: CGFloat = 3
+
+    /// Returns the column's width now.
+    var onDragBegan: (() -> CGFloat)?
+    var onDrag: ((CGFloat) -> Void)?
+    var onDragEnded: (() -> Void)?
+    var onDoubleClick: (() -> Void)?
+    private let line = NSBox()
+    private var grab: (x: CGFloat, width: CGFloat)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        line.boxType = .separator
+        addSubview(line)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layout() {
+        super.layout()
+        line.frame = NSRect(x: Self.reach, y: 0, width: 1, height: bounds.height)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .resizeLeftRight)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { onDoubleClick?() }
+        grab = onDragBegan.map { (event.locationInWindow.x, $0()) }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let grab else { return }
+        onDrag?(grab.width + event.locationInWindow.x - grab.x)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        grab = nil
+        onDragEnded?()
     }
 }
 
