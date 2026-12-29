@@ -27,7 +27,7 @@ Glimt is for going through a lot of pictures quickly: the hundreds from a trip, 
 
 - **Instant.** Every picture is decoded off the main thread into GPU-ready memory before you reach it. Turning the page takes about 3 ms; a 10,000-photo folder lists in about 0.2 s.
 - **Sorting is the whole point.** Assign up to nine folders to the number keys. Press `1` and the photo moves; its RAW partner, Live Photo movie and `.xmp` sidecar go with it. Everything can be undone.
-- **Native and quiet.** Built only on Apple's frameworks: no Electron, no web views, no dependencies. About 3 MB to download. It never connects to the internet.
+- **Native and quiet.** Built only on Apple's frameworks: no Electron, no web views, no dependencies. About 4 MB to download. It never connects to the internet.
 
 ## Features
 
@@ -66,7 +66,7 @@ Glimt is for going through a lot of pictures quickly: the hundreds from a trip, 
 
 **Download:** get the latest version from [Releases](https://github.com/tangfy97/Glimt/releases), open it, and drag Glimt to Applications. It is signed and notarized by Apple. Glimt needs macOS 14 Sonoma or later.
 
-**Build from source:** you need Xcode 16 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+**Build from source:** you need Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
 brew install xcodegen

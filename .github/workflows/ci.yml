@@ -7,12 +7,17 @@ on:
 
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-26 # The icon needs Xcode 26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
-        run: brew install xcodegen
+        # Pinned: other versions write a slightly different project file.
+        run: |
+          curl -sSfLo "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip
+          echo "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Check the project file is up to date
         run: |
           xcodegen generate
