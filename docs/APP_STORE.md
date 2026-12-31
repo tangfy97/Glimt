@@ -24,7 +24,8 @@ The second argument is the build number, which must go up with every upload. Wit
 | Primary category | Photo & Video |
 | Secondary category | Utilities |
 | Price | Free |
-| Age rating | 4+ (no objectionable content) |
+| Age rating | 4+ (no objectionable content; Shared Location and Dating answered No) |
+| China mainland | Security Assessment: No. AI-generated content: No. ICP filing number: not provided |
 | App Privacy | Data Not Collected |
 | Export compliance | No encryption (`ITSAppUsesNonExemptEncryption` is false) |
 | Copyright | 2026 TangSpark |
@@ -188,4 +189,6 @@ Glimt 免费开源，采用 Apache License 2.0 许可，由挪威的小型软件
 
 ## Screenshots
 
-Four per language, at 2880 × 1800: the grid with a picture selected and the viewer, each in light and dark. The window is 1370 × 830 points, set on a plain grey. The photos are public-domain (CC0) samples from [RAW.pixls.us](https://raw.pixls.us).
+Five per language, at 2880 × 1800: the grid with a picture selected, the viewer with the same picture on a second screen, the viewer, then the grid and the viewer in dark. The window is 1370 × 830 points, set on a plain grey. The second screen holds a real capture of an Apple TV showing Glimt, inside a drawn frame. The photos are public-domain (CC0) samples from [RAW.pixls.us](https://raw.pixls.us).
+
+Screenshots are locked while a version waits for review; replacing them means removing the version from review first.
