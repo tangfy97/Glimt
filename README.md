@@ -59,11 +59,15 @@ Glimt is for going through a lot of pictures quickly: the hundreds from a trip, 
 - Respects Reduce Motion
 
 <p align="center">
-  <img src="docs/images/screenshot-info.jpg" width="49%" alt="A RAW photo of a beach in the viewer, with the Info panel showing camera, exposure and location">
+  <img src="docs/images/screenshot-viewer.jpg" width="49%" alt="A snowy mountain mirrored in a lake, in the viewer">
   <img src="docs/images/screenshot-dark.jpg" width="49%" alt="Poppies in the viewer in dark mode">
 </p>
 
 ## Show on another screen
+
+<p align="center">
+  <img src="docs/images/screenshot-screen.jpg" alt="A photo filling a television, with the Glimt window on the Mac showing the same photo in front">
+</p>
 
 1. Open a picture and press `⌥⌘A`, or use the button with the same name in the toolbar.
 2. With a second screen connected, the picture fills it at once. Otherwise choose **Connect a Screen…**, then **Open Displays Settings**, click **+** and pick your Apple TV or another screen that supports AirPlay. The picture appears when it connects.
