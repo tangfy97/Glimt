@@ -151,6 +151,7 @@ enum MainMenu {
         menu.addItem(item(String(localized: "Show Sort Bar"), #selector(Main.toggleSortBar(_:)), "b", [.command, .option]))
         menu.addItem(withTitle: String(localized: "Show Info"), action: #selector(Main.toggleInspector(_:)), keyEquivalent: "i")
         menu.addItem(.separator())
+        menu.addItem(withTitle: String(localized: "Show on Another Screen"), action: nil, keyEquivalent: "").submenu = screenMenu()
         menu.addItem(item(String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
         return menu
     }
@@ -193,6 +194,13 @@ enum MainMenu {
             item.tag = index
             item.image = dot(tag.color)
         }
+        return menu
+    }
+
+    static func screenMenu(inToolbar: Bool = false) -> NSMenu {
+        let menu = NSMenu(title: String(localized: "Show on Another Screen"))
+        menu.delegate = DynamicMenus.shared
+        menu.identifier = inToolbar ? DynamicMenus.toolbarScreens : DynamicMenus.screens
         return menu
     }
 
@@ -264,13 +272,16 @@ enum MainMenu {
     }
 }
 
-/// Menus whose contents depend on the moment: Open With (the selected file's apps) and Volumes.
+/// Menus whose contents depend on the moment: Open With (the selected file's apps), Volumes and
+/// the screens for Show on Another Screen.
 @MainActor
 final class DynamicMenus: NSObject, NSMenuDelegate {
     static let shared = DynamicMenus()
     static let openWith = NSUserInterfaceItemIdentifier("openWith")
     static let volumes = NSUserInterfaceItemIdentifier("volumes")
     static let recent = NSUserInterfaceItemIdentifier("recent")
+    static let screens = NSUserInterfaceItemIdentifier("screens")
+    static let toolbarScreens = NSUserInterfaceItemIdentifier("toolbarScreens")
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
@@ -292,6 +303,26 @@ final class DynamicMenus: NSObject, NSMenuDelegate {
             }
             if !menu.items.isEmpty { menu.addItem(.separator()) }
             menu.addItem(withTitle: String(localized: "Clear Menu"), action: #selector(AppDelegate.clearRecents(_:)), keyEquivalent: "")
+        case Self.screens, Self.toolbarScreens:
+            // Without a browsing window in front (Settings, say) there is nothing to show, and no
+            // telling which screen is the Mac's own.
+            let controller = NSApp.keyWindow?.windowController as? MainWindowController
+            let output = ScreenOutput.shared
+            let isShowing = controller.map(output.isShowing) ?? false
+            for screen in controller.map({ ScreenOutput.screens(besides: $0.window) }) ?? [] {
+                let item = menu.addItem(withTitle: screen.localizedName, action: #selector(MainWindowController.showOnScreen(_:)), keyEquivalent: "")
+                item.representedObject = screen.displayID
+                item.state = isShowing && screen.displayID == output.displayID ? .on : .off
+            }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            if isShowing { menu.addItem(withTitle: String(localized: "Stop Showing"), action: #selector(MainWindowController.stopShowing(_:)), keyEquivalent: "") }
+            menu.addItem(withTitle: String(localized: "Connect a Screen…"), action: #selector(MainWindowController.connectScreen(_:)), keyEquivalent: "")
+            // A toolbar button takes the first item of a menu filled on opening as its own title.
+            defer { if menu.identifier == Self.toolbarScreens { menu.insertItem(NSMenuItem(), at: 0) } }
+            // One key for the obvious next step: stop, show on the first screen, or connect one.
+            let main = isShowing ? menu.items.first { $0.action == #selector(MainWindowController.stopShowing(_:)) } : menu.items.first
+            main?.keyEquivalent = "a"
+            main?.keyEquivalentModifierMask = [.command, .option]
         case Self.volumes:
             let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeLocalizedNameKey], options: [.skipHiddenVolumes]) ?? []
             for url in urls {

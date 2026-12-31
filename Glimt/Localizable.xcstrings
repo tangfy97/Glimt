@@ -31,6 +31,16 @@
         }
       }
     },
+    "%@ disconnected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已断开连接"
+          }
+        }
+      }
+    },
     "%@ s": {
       "localizations": {
         "zh-Hans": {
@@ -597,6 +607,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "颜色描述文件"
+          }
+        }
+      }
+    },
+    "Connect a Screen…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接屏幕…"
+          }
+        }
+      }
+    },
+    "Connect a screen": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接屏幕"
           }
         }
       }
@@ -1246,6 +1276,16 @@
         }
       }
     },
+    "In Displays settings, click + and choose your Apple TV or another screen that supports AirPlay. Your picture appears there once it connects.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“显示器”设置中点按 +，选择你的 Apple TV 或其他支持隔空播放的屏幕。连接后，图片会自动显示在上面。"
+          }
+        }
+      }
+    },
     "In folder columns: next folder, view it": {
       "localizations": {
         "zh-Hans": {
@@ -1699,6 +1739,16 @@
         }
       }
     },
+    "Open Displays Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开“显示器”设置"
+          }
+        }
+      }
+    },
     "Open Large Images at Actual Size": {
       "localizations": {
         "zh-Hans": {
@@ -1856,6 +1906,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续播放"
+          }
+        }
+      }
+    },
+    "Press ⌥⌘A to show pictures on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按 ⌥⌘A 在“%@”上显示图片"
           }
         }
       }
@@ -2273,6 +2333,16 @@
         }
       }
     },
+    "Show on Another Screen": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在另一个屏幕上显示"
+          }
+        }
+      }
+    },
     "Show only images, videos or a tag": {
       "localizations": {
         "zh-Hans": {
@@ -2289,6 +2359,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示或隐藏文件夹分栏"
+          }
+        }
+      }
+    },
+    "Showing on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在“%@”上显示"
           }
         }
       }
@@ -2461,6 +2541,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "播完最后一张后从头开始"
+          }
+        }
+      }
+    },
+    "Stop Showing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止显示"
           }
         }
       }

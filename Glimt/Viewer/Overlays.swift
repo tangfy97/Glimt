@@ -53,6 +53,8 @@ extension ShapeStyle where Self == Color {
 
 /// Small transient label for zoom level and short confirmations ("Moved to Keepers").
 final class HUDView: NSVisualEffectView {
+    /// Long enough for a confirmation of a few words.
+    static let briefly = 1.1
     private let label = NSTextField(labelWithString: "")
     private var generation = 0
 
@@ -85,7 +87,7 @@ final class HUDView: NSVisualEffectView {
 
     /// Shows `text` briefly. Confirmations also go to VoiceOver (`announce`); zoom levels,
     /// which change on every pinch event, don't.
-    func flash(_ text: String, announce: Bool = false) {
+    func flash(_ text: String, for seconds: Double = HUDView.briefly, announce: Bool = false) {
         if label.stringValue != text { label.stringValue = text }
         if announce, let window {
             NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
@@ -97,7 +99,7 @@ final class HUDView: NSVisualEffectView {
         if alphaValue < 1 {
             NSAnimationContext.runAnimationGroup { $0.duration = 0.1; animator().alphaValue = 1 }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.generation == current else { return }
                 NSAnimationContext.runAnimationGroup { $0.duration = 0.3; self.animator().alphaValue = 0 }

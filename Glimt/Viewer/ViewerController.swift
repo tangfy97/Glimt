@@ -44,6 +44,15 @@ final class ViewerController: NSObject {
     private var playlist: [URL]?
     private var playlistItems: [Item] = []
     private var infoDetails: [URL: String] = [:]
+    /// The pixels of the other screen this viewer also shows on, which may need sharper previews than the Mac.
+    var otherScreenPixels: CGSize? {
+        didSet {
+            guard otherScreenPixels != oldValue, otherScreenPixels != nil, isActive else { return }
+            // Decode the current preview again at the new size, keeping zoom and position.
+            if shown?.level == .preview { shown?.level = .quick }
+            scheduleDecodes()
+        }
+    }
 
     init(model: FolderModel) {
         self.model = model
@@ -208,7 +217,8 @@ final class ViewerController: NSObject {
         guard isActive, let item = currentItem else { return pipeline.setWanted([]) }
         if let screen = view.window?.screen ?? NSScreen.main {
             let scale = screen.backingScaleFactor
-            pipeline.screenPixels = CGSize(width: screen.frame.width * scale, height: screen.frame.height * scale)
+            pipeline.screenPixels = CGSize(width: max(screen.frame.width * scale, otherScreenPixels?.width ?? 0),
+                                           height: max(screen.frame.height * scale, otherScreenPixels?.height ?? 0))
         }
 
         typealias Request = DecodePipeline.Request

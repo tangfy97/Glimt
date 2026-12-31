@@ -378,6 +378,54 @@ extension MainWindowController {
         viewer.startSlideshow(only: selection)
     }
 
+    // MARK: - Another screen
+
+    @objc func showOnScreen(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? CGDirectDisplayID,
+              let screen = ScreenOutput.screens(besides: window).first(where: { $0.displayID == id }) else { return NSSound.beep() }
+        show(screen)
+    }
+
+    /// From the grid this opens the selected picture, or the first, as a slideshow does.
+    func show(_ screen: NSScreen) {
+        if mode == .browser, !model.media.isEmpty {
+            openViewer(at: browser.selectedMediaIndices.first ?? 0, animated: false)
+        }
+        ScreenOutput.shared.start(self, on: screen)
+        confirm(String(localized: "Showing on \(screen.localizedName)"))
+    }
+
+    /// Says once per screen, on a picture, how to use it. Without this, a screen that is connected
+    /// but not showing anything gives no clue that Glimt can fill it.
+    func hintAtOtherScreen() {
+        guard mode == .viewer, window?.isKeyWindow == true, !ScreenOutput.shared.isShowing(self),
+              let name = ScreenOutput.screens(besides: window).first?.localizedName,
+              !Preferences.hintedScreens.contains(name) else { return }
+        Preferences.hintedScreens.append(name)
+        viewer.view.flashMessage(String(localized: "Press ⌥⌘A to show pictures on \(name)"), for: 5)
+    }
+
+    @objc func stopShowing(_ sender: Any?) { ScreenOutput.shared.stop() }
+
+    /// Only macOS can connect a screen. One that already mirrors the Mac is put to use at once.
+    @objc func connectScreen(_ sender: Any?) {
+        guard let window else { return }
+        if ScreenOutput.isMirroring { return ScreenOutput.shared.extendMirroredDisplay(for: self) }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Connect a screen")
+        alert.informativeText = String(localized: "In Displays settings, click + and choose your Apple TV or another screen that supports AirPlay. Your picture appears there once it connects.")
+        alert.addButton(withTitle: String(localized: "Open Displays Settings"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.beginSheetModal(for: window) { [weak self] response in
+            MainActor.assumeIsolated {
+                guard let self, response == .alertFirstButtonReturn,
+                      let settings = URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension") else { return }
+                ScreenOutput.shared.waitForScreen(self)
+                NSWorkspace.shared.open(settings)
+            }
+        }
+    }
+
     func preferencesChanged() {
         browser.applyPreferences()
         if rootView.showsSortBar != Preferences.showSortBar && !viewer.isSlideshowRunning {
@@ -484,6 +532,8 @@ extension MainWindowController {
         case #selector(toggleSortBar(_:)):
             item.title = Preferences.showSortBar ? String(localized: "Hide Sort Bar") : String(localized: "Show Sort Bar")
             return true
+        case #selector(showOnScreen(_:)):
+            return mode == .viewer || !model.media.isEmpty
         case #selector(toggleInspector(_:)):
             item.title = inspector.isVisible ? String(localized: "Hide Info") : String(localized: "Show Info")
             return true

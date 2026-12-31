@@ -4,6 +4,13 @@ All notable changes to Glimt are listed here. The format follows [Keep a Changel
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-31
+
+### Added
+- Show on Another Screen (⌥⌘A, in the View menu and the toolbar) fills an Apple TV, any other screen that receives AirPlay, a projector or a monitor with the picture you are looking at. Page turns, zoom, videos and slideshows follow, and only the picture shows: the window, file names and messages stay on your Mac.
+- Connect a Screen… opens the right settings, and the picture appears as soon as the screen connects. If macOS mirrors your Mac to it, Glimt switches it to an extended display.
+- The first time you look at a picture next to a screen that Glimt can use, a short message says how.
+
 ## [0.1.7] - 2026-12-29
 
 ### Added
@@ -99,7 +106,8 @@ The first public version.
 ### Fit in
 - English and Simplified Chinese; light and dark appearance; Reduce Motion support.
 
-[Unreleased]: https://github.com/tangfy97/Glimt/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/tangfy97/Glimt/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/tangfy97/Glimt/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/tangfy97/Glimt/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/tangfy97/Glimt/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/tangfy97/Glimt/compare/v0.1.4...v0.1.5

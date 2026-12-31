@@ -25,6 +25,12 @@ final class DecodePipeline {
         didSet {
             guard screenPixels != oldValue else { return }
             cache.removeAll { $0.level == .preview }
+            // So are the ones on their way; `finish` drops any that can't be stopped any more.
+            for (key, entry) in inFlight where key.level == .preview {
+                entry.operation.cancel()
+                entry.flag.cancel()
+                inFlight[key] = nil
+            }
         }
     }
 
@@ -131,7 +137,7 @@ final class DecodePipeline {
             let image = ImageDecoder.decode(key.url, level: key.level, screenPixels: screen)
             signposter.endInterval("Decode", state)
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { self.finish(key, image, flag) }
+                MainActor.assumeIsolated { self.finish(key, image, flag, screen) }
             }
         }
         operation.queuePriority = request.priority
@@ -139,8 +145,9 @@ final class DecodePipeline {
         queues[key.level]?.addOperation(operation)
     }
 
-    private func finish(_ key: Key, _ image: DecodedImage?, _ flag: CancelFlag) {
+    private func finish(_ key: Key, _ image: DecodedImage?, _ flag: CancelFlag, _ screen: CGSize) {
         if inFlight[key]?.flag === flag { inFlight[key] = nil }
+        if key.level == .preview, screen != screenPixels { return }
         guard let image else {
             if key.level == .quick {
                 withoutThumbnail.insert(key.url)

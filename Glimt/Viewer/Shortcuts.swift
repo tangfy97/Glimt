@@ -39,6 +39,7 @@ enum Shortcuts {
                 ("I", String(localized: "Show file info")),
                 ("F", String(localized: "Full screen")),
                 ("⌥⌘P", String(localized: "Slideshow")),
+                ("⌥⌘A", String(localized: "Show on Another Screen")),
                 ("[  ]", String(localized: "Slideshow slower / faster")),
             ]),
         ]

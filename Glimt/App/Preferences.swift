@@ -26,6 +26,7 @@ enum Preferences {
         static let showsFolderColumns = "ShowsFolderColumns"
         static let folderColumnsHeight = "FolderColumnsHeight"
         static let folderColumnWidths = "FolderColumnWidths"
+        static let hintedScreens = "HintedScreens"
     }
 
     private static var defaults: UserDefaults { .standard }
@@ -105,6 +106,12 @@ enum Preferences {
     static var folderColumnsHeight: Double {
         get { defaults.double(forKey: Key.folderColumnsHeight) }
         set { defaults.set(newValue, forKey: Key.folderColumnsHeight) }
+    }
+
+    /// Screens Glimt has already said it can show pictures on, by name.
+    static var hintedScreens: [String] {
+        get { defaults.stringArray(forKey: Key.hintedScreens) ?? [] }
+        set { defaults.set(newValue, forKey: Key.hintedScreens) }
     }
 
     /// Column widths the user chose, by the path of the folder the column lists.

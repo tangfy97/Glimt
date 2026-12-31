@@ -7,6 +7,7 @@ extension NSToolbarItem.Identifier {
     static let sortOrder = Self("sortOrder")
     static let filter = Self("filter")
     static let slideshow = Self("slideshow")
+    static let otherScreen = Self("otherScreen")
     static let info = Self("info")
     static let share = Self("share")
     static let search = Self("search")
@@ -21,7 +22,7 @@ extension MainWindowController: NSSharingServicePickerToolbarItemDelegate {
 extension MainWindowController: NSToolbarDelegate, NSSearchFieldDelegate {
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         // The space splits what the grid lists from what is done with the pictures.
-        [.back, .flexibleSpace, .sortOrder, .filter, .space, .share, .slideshow, .info, .search]
+        [.back, .flexibleSpace, .sortOrder, .filter, .space, .share, .slideshow, .otherScreen, .info, .search]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -53,6 +54,15 @@ extension MainWindowController: NSToolbarDelegate, NSSearchFieldDelegate {
             return item
         case .slideshow:
             return button(identifier, String(localized: "Slideshow"), "play", #selector(toggleSlideshow(_:)))
+        case .otherScreen:
+            let item = NSMenuToolbarItem(itemIdentifier: identifier)
+            item.label = String(localized: "Show on Another Screen")
+            item.toolTip = String(localized: "Show on Another Screen")
+            item.menu = MainMenu.screenMenu(inToolbar: true)
+            item.showsIndicator = false
+            screenItem = item
+            updateScreenItem()
+            return item
         case .share:
             let item = NSSharingServicePickerToolbarItem(itemIdentifier: identifier)
             item.label = String(localized: "Share")
@@ -79,6 +89,14 @@ extension MainWindowController: NSToolbarDelegate, NSSearchFieldDelegate {
         let image = NSImage(systemSymbolName: isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
                             accessibilityDescription: isOn ? String(localized: "filtered") : nil)
         filterItem?.image = isOn ? image?.withSymbolConfiguration(.init(paletteColors: [Palette.onAccentFill, Palette.accentFill])) : image
+    }
+
+    /// In the accent for lines and ticks while this window's picture is on another screen. The
+    /// symbol is Apple's for controls that start AirPlay; the HIG keeps the name out of buttons.
+    @objc func updateScreenItem() {
+        let isOn = ScreenOutput.shared.isShowing(self)
+        let image = NSImage(systemSymbolName: "airplayvideo", accessibilityDescription: String(localized: "Show on Another Screen"))
+        screenItem?.image = isOn ? image?.withSymbolConfiguration(.init(paletteColors: [Palette.accent])) : image
     }
 
     private func button(_ identifier: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ action: Selector) -> NSToolbarItem {

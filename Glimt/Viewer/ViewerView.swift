@@ -28,6 +28,8 @@ protocol ViewerViewDelegate: AnyObject {
 /// folders or decoding; the viewer controller feeds it bitmaps.
 final class ViewerView: NSView {
     weak var delegate: ViewerViewDelegate?
+    /// The picture, its zoom or its position changed; the other screen follows.
+    var onPictureChange: (() -> Void)?
 
     private let scrollView = ZoomScrollView()
     private let canvas = ImageCanvasView()
@@ -116,6 +118,8 @@ final class ViewerView: NSView {
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(liveMagnifyWillStart(_:)), name: NSScrollView.willStartLiveMagnifyNotification, object: scrollView)
         center.addObserver(self, selector: #selector(liveMagnifyDidEnd(_:)), name: NSScrollView.didEndLiveMagnifyNotification, object: scrollView)
+        clip.postsBoundsChangedNotifications = true
+        center.addObserver(self, selector: #selector(visiblePartChanged(_:)), name: NSView.boundsDidChangeNotification, object: clip)
         placeholder.isHidden = true
     }
 
@@ -187,6 +191,7 @@ final class ViewerView: NSView {
         canvas.setContents(image.surface)
         contentsLongestSide = image.longestSide
         updateFilter()
+        onPictureChange?()
     }
 
     /// One frame of an animated image, same geometry as the decoded first frame.
@@ -194,6 +199,7 @@ final class ViewerView: NSView {
         guard hasImage else { return }
         canvas.setContents(frame)
         contentsLongestSide = max(frame.width, frame.height)
+        onPictureChange?()
     }
 
     // MARK: - Video
@@ -216,6 +222,7 @@ final class ViewerView: NSView {
         playerView.player = player
         player.play()
         focus()
+        onPictureChange?()
     }
 
     func hideVideo() {
@@ -223,7 +230,11 @@ final class ViewerView: NSView {
         playerView.player?.pause()
         playerView.player = nil
         playerView.isHidden = true
+        onPictureChange?()
     }
+
+    /// The video on screen, if there is one.
+    var player: AVPlayer? { playerView?.player }
 
     var isShowingVideo: Bool { playerView?.isHidden == false }
 
@@ -257,6 +268,17 @@ final class ViewerView: NSView {
         sourceSize = .zero
         contentsLongestSide = 0
         placeholder.show(content)
+        onPictureChange?()
+    }
+
+    var isShowingPlaceholder: Bool { !placeholder.isHidden }
+
+    /// What is on screen, for showing the same on the other screen.
+    var picture: ViewerPicture? {
+        guard hasImage, let contents = canvas.layer?.contents else { return nil }
+        let state = zoomState
+        return ViewerPicture(contents: contents, contentsLongestSide: contentsLongestSide, sourceSize: sourceSize,
+                             framing: .init(zoom: state.relative, center: state.center))
     }
 
     /// Blank frame while paging faster than decodes arrive: better than a stale image
@@ -270,8 +292,8 @@ final class ViewerView: NSView {
         contentsLongestSide = 0
     }
 
-    func flashMessage(_ text: String) {
-        hud.flash(text, announce: true)
+    func flashMessage(_ text: String, for seconds: Double = HUDView.briefly) {
+        hud.flash(text, for: seconds, announce: true)
     }
 
     /// What VoiceOver calls the picture: its name and place, as in the window title.
@@ -451,6 +473,10 @@ final class ViewerView: NSView {
 
     private func percentText(_ magnification: CGFloat) -> String {
         "\(Int((magnification * 100).rounded()))%"
+    }
+
+    @objc private func visiblePartChanged(_ notification: Notification) {
+        onPictureChange?()
     }
 
     @objc private func liveMagnifyWillStart(_ notification: Notification) {

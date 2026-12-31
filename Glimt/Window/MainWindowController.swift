@@ -31,6 +31,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     var enteredFullScreenForSlideshow = false
     var searchItem: NSSearchToolbarItem?
     var filterItem: NSMenuToolbarItem?
+    var screenItem: NSMenuToolbarItem?
     var sizeSlider: NSSlider?
     private var preferencesObserver: NSObjectProtocol?
     /// Folders still loading, and where Return or Tab in the columns asked to go once they have.
@@ -149,6 +150,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             MainActor.assumeIsolated { self?.preferencesChanged() }
         }
         NotificationCenter.default.addObserver(self, selector: #selector(folderAccessChanged), name: .folderAccessDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateScreenItem), name: .screenOutputDidChange, object: nil)
         updateChrome()
         window.initialFirstResponder = browser.collectionView
     }
@@ -263,6 +265,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         viewer.view.isHidden = false
         viewer.show(index: index, seed: thumbnail)
         updateChrome()
+        hintAtOtherScreen()
 
         guard let start, let thumbnail else {
             browser.scrollView.isHidden = true
@@ -492,11 +495,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     func windowWillClose(_ notification: Notification) {
         preferencesObserver.map(NotificationCenter.default.removeObserver)
+        ScreenOutput.shared.forget(self)
         viewer.deactivate()
         onClose?(self)
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
+        hintAtOtherScreen()
         // Only the top folder is watched; with subfolders included, catch up on return.
         if model.includesSubfolders { model.scheduleRefresh() }
     }
@@ -514,6 +519,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     func windowDidChangeScreen(_ notification: Notification) {
+        // Moved onto that screen itself, where the picture would cover it.
+        if ScreenOutput.shared.isShowing(self), window?.screen?.displayID == ScreenOutput.shared.displayID { ScreenOutput.shared.stop() }
         if mode == .viewer { viewer.reloadCurrent() }
     }
 }

@@ -260,5 +260,21 @@
   "filtered": "已筛选",
   "with subfolders": "含子文件夹",
   "“%@” can’t be turned without re-encoding it.": "“%@”无法在不重新编码的情况下旋转或翻转。",
-  "“%@” can’t be used as a file name.": "“%@”不能用作文件名。"
+  "“%@” can’t be used as a file name.": "“%@”不能用作文件名。",
+  "Show on Another Screen": "在另一个屏幕上显示",
+  "Stop Showing": "停止显示",
+  "Connect a Screen…": "连接屏幕…",
+  "Showing on %@": "正在“%@”上显示",
+  "%@ disconnected": "“%@”已断开连接",
+  "Connect a screen": "连接屏幕",
+  "In Displays settings, click + and choose your Apple TV or another screen that supports AirPlay. Your picture appears there once it connects.": "在“显示器”设置中点按 +，选择你的 Apple TV 或其他支持隔空播放的屏幕。连接后，图片会自动显示在上面。",
+  "Open Displays Settings": "打开“显示器”设置",
+  "Press ⌥⌘A to show pictures on %@": "按 ⌥⌘A 在“%@”上显示图片",
+  "%@, can’t be opened": "%@，无法打开",
+  "%lld copied to %@": "已将 %1$lld 项拷贝到“%2$@”",
+  "%lld moved to %@": "已将 %1$lld 项移到“%2$@”",
+  "%lld moved to the Trash": "已将 %lld 项移到废纸篓",
+  "Already in %@": "已经在“%@”里",
+  "Redid %@": "已重做：%@",
+  "Undid %@": "已撤销：%@"
 }

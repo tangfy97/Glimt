@@ -45,6 +45,7 @@ Glimt is for going through a lot of pictures quickly: the hundreds from a trip, 
 - Videos and animated GIF, PNG, WebP and HEIC play inline
 - File info on the picture (`I`), and an Info panel (`⌘I`) with camera, lens, exposure and location
 - Slideshows: everything, from the selected picture, or only the selected ones; in full screen or in the window; loop and shuffle
+- Show on another screen (`⌥⌘A`): fills an Apple TV, any screen that receives AirPlay, a projector or a monitor with the picture you are looking at, zoom and videos included, while you browse on the Mac
 
 **Sort**
 - Number keys `1`–`9` move to a folder, `⇧1`–`⇧9` copy, `⌥1`–`⌥9` choose the folder
@@ -61,6 +62,14 @@ Glimt is for going through a lot of pictures quickly: the hundreds from a trip, 
   <img src="docs/images/screenshot-info.jpg" width="49%" alt="A RAW photo of a beach in the viewer, with the Info panel showing camera, exposure and location">
   <img src="docs/images/screenshot-dark.jpg" width="49%" alt="Poppies in the viewer in dark mode">
 </p>
+
+## Show on another screen
+
+1. Open a picture and press `⌥⌘A`, or use the button with the same name in the toolbar.
+2. With a second screen connected, the picture fills it at once. Otherwise choose **Connect a Screen…**, then **Open Displays Settings**, click **+** and pick your Apple TV or another screen that supports AirPlay. The picture appears when it connects.
+3. Page, zoom or start a slideshow on the Mac and the other screen follows. Press `⌥⌘A` again to stop.
+
+Glimt uses the screen as an extended display, so pictures arrive sharp and without delay, and your Mac's own screen stays yours. macOS makes the connection; Glimt itself never uses the network. To disconnect, use Screen Mirroring in Control Center.
 
 ## Install
 

@@ -310,11 +310,52 @@ final class SelfTest {
         check("the viewer has a context menu", window.viewerControllerContextMenu(window.viewer)?.items.isEmpty == false)
         window.closeViewer(animated: false)
 
+        await runOtherScreen()
+
         // An empty state's button answers Return.
         window.model.searchText = "no such picture"
         grid.focus()
         grid.collectionView.keyDown(with: key(0x0D))
         check("Return on “Nothing matches” clears the search", window.model.searchText.isEmpty && window.model.media.count == count)
+    }
+
+    /// Show on Another Screen: on a second screen if there is one, else briefly over this one.
+    private func runOtherScreen() async {
+        let output = ScreenOutput.shared
+        let others = ScreenOutput.screens(besides: window.window)
+        check("the window’s own screen is not offered", !others.contains { $0.displayID == window.window?.screen?.displayID })
+        let menu = MainMenu.screenMenu()
+        DynamicMenus.shared.menuNeedsUpdate(menu)
+        let listed = menu.items.compactMap { $0.representedObject as? CGDirectDisplayID }
+        check("…nor in the menu", !listed.contains { $0 == window.window?.screen?.displayID })
+        guard let screen = others.first ?? window.window?.screen else { return check("there is a screen", false) }
+        window.show(screen)
+        check("Show on Another Screen opens the viewer from the grid", window.mode == .viewer)
+        check("…and covers the other screen", output.isShowing(window) && output.outputFrame == screen.frame)
+        let view = window.viewer.view
+        window.viewer.navigate(.first)
+        await until("the other screen shows the picture") { view.hasImage && output.pictureView.pictureFrame != nil }
+        while window.viewer.currentItem?.name != "b.jpg", window.viewer.index + 1 < window.viewer.items.count { window.viewer.navigate(.next) }
+        await until("the other screen follows a page turn") {
+            self.window.viewer.shown?.url.lastPathComponent == "b.jpg" && output.pictureView.pictureFrame.map { abs($0.width / $0.height - 640.0 / 480) < 0.01 } == true
+        }
+        let whole = output.pictureView.pictureFrame ?? .zero
+        view.zoom(by: 4, animated: false)
+        check("the other screen follows the zoom", (output.pictureView.pictureFrame?.width ?? 0) > whole.width * 1.5)
+        view.zoomToFit(animated: false)
+        check("…and back", output.pictureView.pictureFrame.map { abs($0.width - whole.width) < 1 } == true)
+        output.stop()
+        let hinted = Preferences.hintedScreens
+        Preferences.hintedScreens = []
+        window.window?.makeKeyAndOrderFront(nil)
+        window.hintAtOtherScreen()
+        check("a connected screen is mentioned once", Preferences.hintedScreens == (others.first.map { [$0.localizedName] } ?? []))
+        Preferences.hintedScreens = hinted
+        window.show(screen)
+        window.closeViewer(animated: false)
+        check("the picture stays on the other screen in the grid", output.pictureView.pictureFrame != nil)
+        window.stopShowing(nil)
+        check("Stop Showing clears the screen", !output.isShowing(window) && output.outputFrame == nil)
     }
 
     // MARK: - Helpers

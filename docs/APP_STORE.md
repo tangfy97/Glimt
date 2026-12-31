@@ -65,6 +65,7 @@ LOOK
 • Videos and animated images play inline
 • Camera, lens, exposure and location in the Info panel
 • Slideshows of everything or just the selection
+• Show the picture on an Apple TV, another AirPlay screen, a projector or a monitor while you browse on the Mac
 
 SORT
 • Number keys move to a folder; Shift copies
@@ -79,23 +80,12 @@ FITS IN
 
 Glimt is free and open source under the Apache License 2.0. It is made by TangSpark, a small software studio in Norway.
 
-**What's New** (0.1.7):
+**What's New** (0.1.8):
 
-NEW LOOK
-• A new icon: a glint of light across four photographs. On macOS 26 and later it follows the light, dark, clear and tinted icon styles.
-• One accent color to match: the yellow of the icon, chosen to stay readable in light and dark. If you have picked your own in System Settings, Glimt uses that.
-• When pictures leave the grid or come back, the others slide into place.
-
-EASIER TO USE
-• Double-click a picture to look closely at that spot, drag to move around it, and right-click for the menu.
-• Drop files or a folder anywhere in the window to open them.
-• Resize the folder columns: drag the line beside one, or double-click it to fit the longest name.
-• Undo and redo say what they did and bring the pictures back into view.
-
-FIXED
-• ⌘↑ could quit Glimt when the folder columns were showing.
-• The selection could jump to other pictures when files changed in the open folder.
-• Number keys pressed in the folder columns no longer move the pictures selected in the grid.
+SHOW ON ANOTHER SCREEN
+• Press ⌥⌘A, or use the new toolbar button, to fill an Apple TV, any other screen that receives AirPlay, a projector or a monitor with the picture you are looking at.
+• Page turns, zoom, videos and slideshows follow. Only the picture shows; the window and file names stay on your Mac, where you can keep browsing.
+• Connect a Screen… opens the right settings, and the picture appears as soon as the screen connects.
 
 ### Simplified Chinese
 
@@ -130,6 +120,7 @@ Glimt 是一款快速、安静的看图与分拣工具，适合一口气过完�
 • 视频和动图直接播放
 • 信息面板显示相机、镜头、曝光和位置
 • 幻灯片可播放全部或仅所选照片
+• 在 Apple TV、其他支持隔空播放的屏幕、投影仪或显示器上显示图片，同时在 Mac 上继续浏览
 
 分拣
 • 数字键移动到文件夹，按住 Shift 则复制
@@ -144,23 +135,12 @@ Glimt 是一款快速、安静的看图与分拣工具，适合一口气过完�
 
 Glimt 免费开源，采用 Apache License 2.0 许可，由挪威的小型软件工作室 TangSpark 制作。
 
-**新功能**（0.1.7）：
+**新功能**（0.1.8）：
 
-新外观
-• 新图标：一道光扫过四张照片。在 macOS 26 及更高版本中，会跟随浅色、深色、透明和着色图标样式。
-• 与图标一致的黄色强调色，在浅色和深色模式下都清晰易读。如果你在系统设置里选过强调色，Glimt 会使用你选的颜色。
-• 照片移走或恢复时，其他照片会平滑移动到新位置。
-
-更好用
-• 连按照片即可放大查看该处，拖移可四处查看，右键点按可打开菜单。
-• 把文件或文件夹拖到窗口任意位置即可打开。
-• 文件夹分栏可以调整宽度：拖移分栏旁的分隔线，或连按它以适应最长的名称。
-• 撤销和重做会说明做了什么，并让照片回到视野中。
-
-修复
-• 显示文件夹分栏时，按 ⌘↑ 可能会退出 Glimt。
-• 打开的文件夹中有文件变动时，所选照片可能会跳到别的照片。
-• 在文件夹分栏中按数字键，不再会移动网格中所选的照片。
+在另一个屏幕上显示
+• 按 ⌥⌘A 或点按工具栏上的新按钮，就能把正在看的图片铺满 Apple TV、其他支持隔空播放的屏幕、投影仪或显示器。
+• 翻页、缩放、视频和幻灯片都会同步。那块屏幕上只有图片，窗口和文件名留在 Mac 上，你可以继续浏览。
+• “连接屏幕…”会打开对应的设置，屏幕连上后图片会自动出现。
 
 ## Notes for App Review
 
@@ -169,6 +149,8 @@ Glimt 免费开源，采用 Apache License 2.0 许可，由挪威的小型软件
 > It runs in the App Sandbox with only the user-selected read-write entitlement, and asks for nothing up front. Open a folder with File ▸ Open (⌘O), by dropping it on the window, or from Finder. A folder Glimt hasn't been given yet, for example one picked in the folder columns at the top, shows "Allow Access…", which opens a standard open panel on that folder; once allowed, it is remembered with a security-scoped bookmark. Moving, copying, renaming, rotating, tagging and trashing files write only inside folders the user has chosen.
 >
 > To try sorting: open a folder of photos, press 1 and choose any folder when asked; the photo moves there. Press ⌘Z to undo.
+>
+> To try showing on another screen: with a second display connected, open a picture and press ⌥⌘A. Without one, View ▸ Show on Another Screen ▸ Connect a Screen… opens the system's Displays settings, where macOS makes the connection. Glimt then fills that display with an ordinary window, using only public AppKit and Core Graphics API; it opens no network connection itself and needs no extra entitlement.
 >
 > The app is open source: https://github.com/tangfy97/Glimt
 

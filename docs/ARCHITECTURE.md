@@ -11,7 +11,7 @@ Glimt/
               FolderAccess (sandbox permissions for the App Store build)
   Pipeline/   ImageDecoder, DecodePipeline (viewer), ThumbnailStore (grid, memory + disk cache)
   Browser/    Thumbnail grid (layout, cells, controller) and the folder columns
-  Viewer/     ViewerController, ViewerView, zooming scroll view, overlays, shortcut list
+  Viewer/     ViewerController, ViewerView, zooming scroll view, overlays, shortcut list, ScreenOutput (Show on Another Screen)
   Window/     MainWindowController (split by concern), RootView, sort bar, Info panel, Settings
   Support/    Signposts, process metrics, and the developer tools: Benchmark, SelfTest, Snapshot
 GlimtTests/   Unit tests (XCTest)
@@ -70,6 +70,14 @@ Each picture climbs three rungs, and the viewer always shows the best one it has
 The viewer is an `NSScrollView` with magnification enabled, so pinch, smart zoom, inertia and rubber-banding are the system's own. The document view is a single layer whose frame is the source's pixel size; switching rungs only swaps the layer's contents. A full-resolution decode starts as soon as a pinch begins, and the swap waits until the fingers lift. Keyboard and smart-zoom animations are driven by a display link and interpolate in log space.
 
 The grid uses its own `NSCollectionViewLayout` in which every frame is arithmetic on the item index, so a pinch can change the tile size on every event, even in a 10,000-item folder.
+
+## Show on another screen
+
+`ScreenOutput` puts a borderless window over a second screen and mirrors the viewer into it. There is one for the app; showing from another window takes it over. `ViewerView` reports every change through `onPictureChange`, and `ScreenPictureView` displays the same IOSurface (or the same `AVPlayer`) without a copy. Zoom and position travel as a `ViewerPicture.Framing`, which is relative to the picture, because the screen and the window differ in shape. While another screen is showing, previews are decoded for the larger of the two screens.
+
+It works with anything macOS can use as a display: an Apple TV, a TV or a Mac that receives AirPlay, an iPad, a projector, a monitor on a cable. Each is an ordinary `NSScreen` once it is an extended display. Apps can't make that connection, so Connect a Screen… opens Displays settings and `ScreenOutput` waits up to five minutes for a new screen. macOS starts by mirroring the Mac to it, so `ScreenOutput` separates the two first (`CGConfigureDisplayMirrorOfDisplay`, for the login session). AVKit's own AirPlay streaming only carries video, so stills would have to be encoded first and zooming could not follow.
+
+The first time a picture is open next to a screen that shows nothing, `hintAtOtherScreen` says once how to use it.
 
 ## Localization
 
