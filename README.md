@@ -59,7 +59,7 @@ Glimt is for going through a lot of pictures quickly: the hundreds from a trip, 
 - Respects Reduce Motion
 
 <p align="center">
-  <img src="docs/images/screenshot-viewer.jpg" width="49%" alt="A snowy mountain mirrored in a lake, in the viewer">
+  <img src="docs/images/screenshot-info.jpg" width="49%" alt="A beach and a pool from the air in the viewer, with the Info panel showing camera, exposure and location">
   <img src="docs/images/screenshot-dark.jpg" width="49%" alt="Poppies in the viewer in dark mode">
 </p>
 
@@ -136,7 +136,7 @@ Bug reports, ideas and pull requests are welcome; please read [CONTRIBUTING.md](
 
 Glimt is inspired by [Phoenix Slides](https://github.com/gobbledegook/creevey) by Dominic Yu, a much-loved Mac slideshow and sorting tool since 2005. Glimt is an independent reimplementation and shares no code with it.
 
-The photos in the screenshots are public-domain (CC0) RAW samples from [RAW.pixls.us](https://raw.pixls.us).
+The photos in the screenshots are public-domain (CC0) RAW samples from [RAW.pixls.us](https://raw.pixls.us), and [an aerial view of Vejbybadet](https://commons.wikimedia.org/wiki/File:Vejbybadet_07_juli_2022.jpg) by David Castor (CC0) from Wikimedia Commons.
 
 ## License
 
